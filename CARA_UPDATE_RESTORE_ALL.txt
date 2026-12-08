@@ -1,0 +1,29 @@
+=================================================================
+UPDATE RESTORE SEMUA (.SQL) & FIX ERROR "id_row does not exist"
+=================================================================
+
+Isi Paket Update (update-restore-all-v4.zip):
+1. pengaturan.html
+   - Perbaikan error "column agenda.id_row does not exist" saat
+     Restore maupun Reset (penghapusan data kini menggunakan kolom
+     pertama tabel sehingga aman meski tabel tidak punya id_row).
+   - Penambahan tombol baru "♻️ Restore Semua (.sql)" di header
+     halaman Pengaturan untuk memulihkan seluruh tabel (agenda,
+     absensi, supervisi) sekaligus dalam 1 klik dari file
+     backup_all_*.sql.
+   - Insert data dilakukan bertahap (batch 200 baris) agar stabil.
+
+2. supabase-config.js
+   - Penambahan fallback otomatis di fungsi sbFetchAll() agar
+     proses Backup/muat data tetap berjalan meski ada tabel yang
+     tidak memiliki kolom id_row.
+
+CARA PASANG:
+1. Upload dan timpa file `pengaturan.html` di hosting/repository Anda.
+2. Untuk `supabase-config.js`:
+   - PENTING: Jangan langsung menimpa jika file `supabase-config.js`
+     lama Anda sudah berisi SUPABASE_URL dan SUPABASE_ANON_KEY asli!
+   - Cukup salin SUPABASE_URL dan SUPABASE_ANON_KEY Anda ke baris
+     7-8 file `supabase-config.js` baru ini, lalu upload.
+3. Lakukan Hard Refresh (Ctrl + Shift + R) di browser, lalu coba
+   klik "♻️ Restore Semua (.sql)" dan pilih file `backup_all_*.sql`.
