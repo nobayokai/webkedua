@@ -516,33 +516,54 @@
     }
 
     // =========================================================================
-    // AKSI BACKUP, RESTORE, RESET
+    // AKSI BACKUP, RESTORE, RESET (LANGSUNG KE SUPABASE)
     // =========================================================================
+    const MAP_KOLOM_SUPABASE = {
+        agenda: {
+            headers: ["Timestamp", "Tanggal", "Kegiatan", "Pembuat", "Keterangan"],
+            cols: ["timestamp", "tanggal", "kegiatan", "pembuat", "keterangan"]
+        },
+        absensi: {
+            headers: ["Timestamp", "Tanggal Hadir", "Kelas", "NIS", "Nama Siswa", "Keterangan"],
+            cols: ["timestamp", "tanggal_hadir", "kelas", "nis", "nama_siswa", "keterangan"]
+        },
+        supervisi: {
+            headers: ["Timestamp", "ID Dokumen", "Nama Guru", "Role", "Jenis Dokumen", "Status", "URL Asli", "URL ACC", "Keterangan", "Tahun Ajaran", "Kelas"],
+            cols: ["timestamp", "id_dokumen", "nama_guru", "role", "jenis_dokumen", "status", "url_asli", "url_acc", "keterangan", "tahun_ajaran", "kelas"]
+        }
+    };
+
+    async function ambilTabelSebagai2D(key) {
+        const cfg = MAP_KOLOM_SUPABASE[key];
+        const rows = await window.sbFetchAll(key);
+        const out = [cfg.headers];
+        rows.forEach(r => out.push(cfg.cols.map(c => (r[c] !== null && r[c] !== undefined) ? String(r[c]) : '')));
+        return out;
+    }
+
     window.backupDatabase = async function(target) {
         const user = getKepsekUser();
         if (!user) return alert('⛔ Akses ditolak! Khusus Kepala Sekolah.');
 
         setLoading(true, `Menyusun backup SQL ${target.toUpperCase()}...`);
         try {
-            const params = new URLSearchParams({
-                action: 'backup_db',
-                target: target,
-                token: user.token || ''
-            });
-            const res = await fetch(`${SCRIPT_URL}?${params}`);
-            const json = await res.json();
-
-            if (json.status === 'success') {
-                const sqlContent = buildFullSqlDocument(target, json.data, user.nama);
-                const namaFile = `backup_${target}_${getTanggalHariIni()}.sql`;
-                unduhSql(sqlContent, namaFile);
-                alert(`✅ Backup SQL ${target.toUpperCase()} berhasil diunduh (${namaFile}).\nSiap di-import ke Supabase atau untuk Restore.`);
+            let dataBackup;
+            if (target === 'all') {
+                dataBackup = {
+                    agenda: await ambilTabelSebagai2D('agenda'),
+                    absensi: await ambilTabelSebagai2D('absensi'),
+                    supervisi: await ambilTabelSebagai2D('supervisi')
+                };
             } else {
-                alert('❌ Gagal backup: ' + (json.message || 'Pastikan Apps Script sudah diperbarui.'));
+                dataBackup = await ambilTabelSebagai2D(target);
             }
+            const sqlContent = buildFullSqlDocument(target, dataBackup, user.nama);
+            const namaFile = `backup_${target}_${getTanggalHariIni()}.sql`;
+            unduhSql(sqlContent, namaFile);
+            alert(`✅ Backup SQL ${target.toUpperCase()} berhasil diunduh (${namaFile}).`);
         } catch (err) {
             console.error(err);
-            alert('❌ Terjadi kesalahan koneksi saat backup.');
+            alert('❌ Gagal backup dari Supabase: ' + err.message);
         } finally {
             setLoading(false);
         }
@@ -569,39 +590,40 @@
                 const sqlText = ev.target.result || '';
                 const rows2D = parseSqlForTarget(sqlText, targetRestoreAktif);
 
-                if (!rows2D || rows2D.length === 0) {
+                if (!rows2D || rows2D.length <= 1) {
                     return alert(`❌ Tidak ditemukan data tabel "${targetRestoreAktif}" di dalam file SQL tersebut!`);
                 }
 
                 const jumlahBarisData = rows2D.length - 1;
                 const konfirmasi = confirm(
-                    `Ditemukan ${jumlahBarisData} baris data untuk "${targetRestoreAktif.toUpperCase()}" di file "${file.name}".\n\n` +
-                    `Apakah Anda yakin ingin ME-RESTORE ke database saat ini? Data lama akan ditimpa.`
+                    `Ditemukan ${jumlahBarisData} baris data untuk "${targetRestoreAktif.toUpperCase()}" di file "${file.name}".
+
+` +
+                    `Apakah Anda yakin ingin ME-RESTORE ke Supabase saat ini? Data lama di tabel ini akan ditimpa.`
                 );
                 if (!konfirmasi) return;
 
-                const user = getKepsekUser();
                 setLoading(true, `Sedang me-restore ${targetRestoreAktif.toUpperCase()} (${jumlahBarisData} baris)...`);
+                const cfg = MAP_KOLOM_SUPABASE[targetRestoreAktif];
 
-                const res = await fetch(SCRIPT_URL, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        action: 'restore_db',
-                        target: targetRestoreAktif,
-                        token: user.token || '',
-                        data: rows2D
-                    })
+                const { error: delErr } = await window.sbClient.from(targetRestoreAktif).delete().neq('id_row', 0);
+                if (delErr) throw delErr;
+
+                const records = rows2D.slice(1).map(r => {
+                    const obj = {};
+                    cfg.cols.forEach((col, idx) => { obj[col] = r[idx] !== undefined ? String(r[idx]) : ''; });
+                    return obj;
                 });
-                const json = await res.json();
 
-                if (json.status === 'success') {
-                    alert(`✅ Restore database ${targetRestoreAktif.toUpperCase()} berhasil (${jumlahBarisData} baris data)!`);
-                } else {
-                    alert('❌ Gagal restore: ' + (json.message || 'Terjadi kesalahan di server.'));
+                for (let i = 0; i < records.length; i += 500) {
+                    const { error: insErr } = await window.sbClient.from(targetRestoreAktif).insert(records.slice(i, i + 500));
+                    if (insErr) throw insErr;
                 }
+
+                alert(`✅ Restore database ${targetRestoreAktif.toUpperCase()} berhasil (${jumlahBarisData} baris data)!`);
             } catch (err) {
                 console.error(err);
-                alert('❌ File SQL tidak valid atau gagal terhubung ke server.');
+                alert('❌ Gagal restore: ' + err.message);
             } finally {
                 setLoading(false);
             }
@@ -613,7 +635,11 @@
         const user = getKepsekUser();
         if (!user) return alert('⛔ Akses ditolak! Khusus Kepala Sekolah.');
 
-        const konfirmasi1 = confirm(`⚠️ PERINGATAN!\nAnda akan MENGOSONGKAN seluruh data "${label}".\nPastikan Anda sudah melakukan Backup (.sql) terlebih dahulu.\n\nLanjutkan?`);
+        const konfirmasi1 = confirm(`⚠️ PERINGATAN!
+Anda akan MENGOSONGKAN seluruh data "${label}".
+Pastikan Anda sudah melakukan Backup (.sql) terlebih dahulu.
+
+Lanjutkan?`);
         if (!konfirmasi1) return;
 
         const ketik = prompt(`Ketik RESET (huruf besar semua) untuk mengonfirmasi penghapusan database "${label}":`);
@@ -623,24 +649,12 @@
 
         setLoading(true, `Mengosongkan database ${label}...`);
         try {
-            const res = await fetch(SCRIPT_URL, {
-                method: 'POST',
-                body: JSON.stringify({
-                    action: 'reset_db',
-                    target: target,
-                    token: user.token || ''
-                })
-            });
-            const json = await res.json();
-
-            if (json.status === 'success') {
-                alert(`✅ Database "${label}" berhasil di-reset (dikosongkan).`);
-            } else {
-                alert('❌ Gagal reset: ' + (json.message || 'Pastikan Apps Script sudah diperbarui.'));
-            }
+            const { error } = await window.sbClient.from(target).delete().neq('id_row', 0);
+            if (error) throw error;
+            alert(`✅ Database "${label}" berhasil di-reset (dikosongkan).`);
         } catch (err) {
             console.error(err);
-            alert('❌ Terjadi kesalahan koneksi saat reset database.');
+            alert('❌ Gagal reset database: ' + err.message);
         } finally {
             setLoading(false);
         }

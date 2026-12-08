@@ -192,7 +192,7 @@
 
 <script>
 (function() {
-    var API_URL = (typeof SCRIPT_URL !== 'undefined') ? SCRIPT_URL : 'https://script.google.com/macros/s/AKfycby4w7PBty7uJpJh-2jOZZePkjyx5y36VsEniHchw4f44ogYQdfiIe14TKQKUfU7o36hJA/exec';
+    // Migrasi penuh ke Supabase + Storage bucket supervisi-pdf
     
     var curUser = JSON.parse(localStorage.getItem('user_login') || '{}');
     var isKepsek = (curUser.jabatan === 'kepsek' || curUser.role === 'kepsek' || (curUser.nama && curUser.nama.toLowerCase().includes("kepala")));
@@ -242,51 +242,55 @@
 
     async function fetchDropdownKelas() {
         try {
-            // PERHATIKAN BARIS INI: Ubah get_kelas menjadi get_kelas_siswa
-            var res = await fetch(API_URL + "?action=get_kelas_siswa");
-            var json = await res.json();
-            
-            if(json.status === 'success') {
-                var kelasSelect = document.getElementById('sup-kelas');
-                if(json.data.length === 0) {
-                    kelasSelect.innerHTML = "<option value=''>Data Kelas Kosong</option>";
-                    return;
-                }
-                kelasSelect.innerHTML = "<option value=''>-- Pilih Kelas --</option>";
-                json.data.forEach(function(k) {
-                    kelasSelect.innerHTML += '<option value="'+k+'">'+k+'</option>';
-                });
+            const rows = await window.sbFetchAll('portal_data_siswa');
+            const unikKelas = [...new Set(rows.map(r => String(r['Kelas'] || '').trim()).filter(Boolean))].sort();
+            var kelasSelect = document.getElementById('sup-kelas');
+            if (unikKelas.length === 0) {
+                kelasSelect.innerHTML = "<option value=''>Data Kelas Kosong</option>";
+                return;
             }
-        } catch(e) { console.error("Gagal load kelas dari data siswa", e); }
+            kelasSelect.innerHTML = "<option value=''>-- Pilih Kelas --</option>";
+            unikKelas.forEach(function(k) {
+                kelasSelect.innerHTML += '<option value="' + k + '">' + k + '</option>';
+            });
+        } catch (e) { console.error("Gagal load kelas dari Supabase", e); }
     }
 
     window.loadDaftarSupervisi = async function() {
         var container = document.getElementById('list-dokumen-sup');
-        if(!container) return;
+        if (!container) return;
 
         window.ubahTeksLoading("Membaca Berkas Supervisi...");
         try {
-            var res = await fetch(API_URL + "?action=get_supervisi");
-            var json = await res.json();
-            
-            if(json.status === 'success') {
-                window.allDataSupervisi = json.data;
-                
-                if(isKepsek) {
-                    var filterKelas = document.getElementById('filter-kelas');
-                    var unikKelas = [...new Set(window.allDataSupervisi.map(d => d.kelas).filter(k => k))];
-                    var strOpts = '<option value="ALL">Semua Kelas</option>';
-                    unikKelas.sort().forEach(function(k) { strOpts += '<option value="'+k+'">'+k+'</option>'; });
-                    filterKelas.innerHTML = strOpts;
-                }
+            const rows = await window.sbFetchAll('supervisi');
+            window.allDataSupervisi = rows.map(r => ({
+                tanggal: r.timestamp,
+                id_dokumen: r.id_dokumen,
+                nama: r.nama_guru,
+                role: r.role,
+                jenis: r.jenis_dokumen,
+                status: r.status,
+                url_asli: r.url_asli,
+                url_acc: r.url_acc,
+                alasan: r.keterangan || "",
+                tahun_ajaran: r.tahun_ajaran || "",
+                kelas: r.kelas || ""
+            }));
 
-                window.renderDaftarSupervisi(); 
+            if (isKepsek) {
+                var filterKelas = document.getElementById('filter-kelas');
+                var unikKelas = [...new Set(window.allDataSupervisi.map(d => d.kelas).filter(k => k))];
+                var strOpts = '<option value="ALL">Semua Kelas</option>';
+                unikKelas.sort().forEach(function(k) { strOpts += '<option value="' + k + '">' + k + '</option>'; });
+                filterKelas.innerHTML = strOpts;
             }
-        } catch(e) { 
-            console.error(e); 
-            container.innerHTML = "<p style='color:#ef4444; text-align:center; width:100%;'>Gagal terhubung ke database sheet sekolah.</p>";
-        } finally { 
-            tutupLoading(); 
+
+            window.renderDaftarSupervisi();
+        } catch (e) {
+            console.error(e);
+            container.innerHTML = "<p style='color:#ef4444; text-align:center; width:100%;'>Gagal terhubung ke database Supabase.</p>";
+        } finally {
+            tutupLoading();
         }
     };
 
@@ -405,63 +409,66 @@
     };
 
     window.prosesUploadSemua = async function() {
-        if(window.fileQueue.length === 0) return alert("Tidak ada dokumen di antrean.");
-        
+        if (window.fileQueue.length === 0) return alert("Tidak ada dokumen di antrean.");
+
         var total = window.fileQueue.length;
         var successCount = 0;
 
         for (var i = 0; i < total; i++) {
             var curr = window.fileQueue[i];
             window.ubahTeksLoading(`Mengunggah berkas ${i + 1} dari ${total}...`);
-            
+
             try {
-                var base64Data = await new Promise((resolve) => {
-                    var reader = new FileReader();
-                    reader.onload = function(e) { resolve(e.target.result.split(',')[1]); };
-                    reader.readAsDataURL(curr.file);
-                });
+                const idDokumen = "SUP-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
+                const cleanName = curr.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                const storagePath = `asli/${idDokumen}_${cleanName}`;
 
-                var payload = { 
-                    action: "upload_supervisi", 
-                    nama: curUser.nama, 
-                    role: curUser.role, 
-                    jenis: curr.jenis,
+                const { error: upErr } = await window.sbClient.storage
+                    .from(SUPABASE_BUCKET_SUPERVISI)
+                    .upload(storagePath, curr.file, { contentType: 'application/pdf', upsert: true });
+                if (upErr) throw upErr;
+
+                const { data: pubData } = window.sbClient.storage
+                    .from(SUPABASE_BUCKET_SUPERVISI)
+                    .getPublicUrl(storagePath);
+
+                const { error: dbErr } = await window.sbClient.from('supervisi').insert([{
+                    timestamp: new Date().toLocaleString('id-ID'),
+                    id_dokumen: idDokumen,
+                    nama_guru: curUser.nama,
+                    role: curUser.role,
+                    jenis_dokumen: curr.jenis,
+                    status: "Menunggu ACC",
+                    url_asli: pubData.publicUrl,
+                    url_acc: "",
+                    keterangan: "",
                     tahun_ajaran: curr.ta,
-                    kelas: curr.kelas,
-                    mapel: curr.mapel,
-                    fileName: curUser.nama + "_" + curr.file.name, 
-                    mimeType: "application/pdf", 
-                    fileBase64: base64Data 
-                };
-
-                await fetch(API_URL, { method: "POST", body: JSON.stringify(payload) });
+                    kelas: curr.kelas
+                }]);
+                if (dbErr) throw dbErr;
                 successCount++;
             } catch (err) {
-                console.error("Gagal upload antrean file ke-" + (i+1), err);
+                console.error("Gagal upload antrean file ke-" + (i + 1), err);
             }
         }
-        
+
         tutupLoading();
-        alert(`✅ Selesai! Berhasil mengunggah ${successCount} dari ${total} berkas ke server.`);
-        window.fileQueue = []; 
+        alert(`✅ Selesai! Berhasil mengunggah ${successCount} dari ${total} berkas ke Supabase.`);
+        window.fileQueue = [];
         window.renderAntreanUI();
-        window.loadDaftarSupervisi(); 
+        window.loadDaftarSupervisi();
     };
 
     window.hapusDokumen = async function(id_dokumen) {
         var konfirmasi = confirm("⚠️ PERINGATAN: Apakah Anda yakin ingin menghapus dokumen ini secara permanen? Data akan terhapus dari Database.");
-        if(!konfirmasi) return;
+        if (!konfirmasi) return;
 
         window.ubahTeksLoading("Menghapus Dokumen...");
         try {
-            var res = await fetch(API_URL, { method: "POST", body: JSON.stringify({ action: "delete_supervisi", id_dokumen: id_dokumen }) });
-            var json = await res.json();
-            if(json.status === 'success' || json.status === true) {
-                alert("✅ Dokumen berhasil dihapus.");
-                window.loadDaftarSupervisi(); 
-            } else {
-                throw new Error(json.message || "Unknown Error");
-            }
+            const { error } = await window.sbClient.from('supervisi').delete().eq('id_dokumen', id_dokumen);
+            if (error) throw error;
+            alert("✅ Dokumen berhasil dihapus.");
+            window.loadDaftarSupervisi();
         } catch (e) {
             alert("❌ Gagal menghapus dokumen: " + e.message);
         } finally {
@@ -491,47 +498,53 @@
         var alasan = document.getElementById('alasan-tolak').value;
         if (!alasan) return alert("Harap isi alasan penolakan!");
         document.getElementById('modal-tolak').style.display = 'none';
-        
+
         window.ubahTeksLoading("Mengirim Penolakan...");
         try {
-            await fetch(API_URL, { method: "POST", body: JSON.stringify({ action: "reject_supervisi", id_dokumen: activeDocId, alasan: alasan }) });
+            const { error } = await window.sbClient
+                .from('supervisi')
+                .update({ status: 'Ditolak', keterangan: alasan })
+                .eq('id_dokumen', activeDocId);
+            if (error) throw error;
             alert("❌ Dokumen berhasil ditolak/dikembalikan.");
             window.loadDaftarSupervisi();
-        } catch(e) { alert("Gagal menolak dokumen."); tutupLoading(); }
+        } catch (e) {
+            alert("Gagal menolak dokumen: " + e.message);
+            tutupLoading();
+        }
     };
 
     window.bukaModalAcc = async function(id, url) {
-        if(!localStorage.getItem('ttd_kepsek')) return alert("⚠️ Anda belum menyimpan gambar Stempel/TTD Lokal!");
+        if (!localStorage.getItem('ttd_kepsek')) return alert("⚠️ Anda belum menyimpan gambar Stempel/TTD Lokal!");
         activeDocId = id; activeDocUrl = url;
-        window.signaturesByPage = {}; 
-        
+        window.signaturesByPage = {};
+
         var area = document.getElementById('pdf-virtual-area');
-        area.style.height = "250px"; 
+        area.style.height = "250px";
         area.innerHTML = '<div id="pdf-loading-text" style="position:absolute; top:45%; width:100%; text-align:center; color:#3b82f6; font-weight:bold; font-size:14px; z-index:2;">⏳ Menarik Data Dokumen PDF...</div>';
         document.getElementById('modal-acc').style.display = 'flex';
 
         try {
-            var resPdf = await fetch(API_URL + "?action=get_pdf_base64&url=" + encodeURIComponent(activeDocUrl.trim()));
-            var jsonPdf = await resPdf.json();
-            if(jsonPdf.status !== 'success') throw new Error("Gagal mengambil PDF asli.");
-            
-            window.tempPdfBase64 = jsonPdf.base64.replace(/\s/g, '');
-            
+            const resPdf = await fetch(activeDocUrl.trim());
+            if (!resPdf.ok) throw new Error("Gagal mengambil file PDF dari Storage.");
+            const pdfBuf = await resPdf.arrayBuffer();
+            const uint8Array = new Uint8Array(pdfBuf);
+
+            let binStr = '';
+            for (let i = 0; i < uint8Array.byteLength; i++) { binStr += String.fromCharCode(uint8Array[i]); }
+            window.tempPdfBase64 = btoa(binStr);
+
             var pdfjsLib = window['pdfjs-dist/build/pdf'];
             pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
 
-            var pdfData = atob(window.tempPdfBase64);
-            var uint8Array = new Uint8Array(pdfData.length);
-            for (var i = 0; i < pdfData.length; i++) { uint8Array[i] = pdfData.charCodeAt(i); }
-
-            window.pdfDocProxy = await pdfjsLib.getDocument({data: uint8Array}).promise;
+            window.pdfDocProxy = await pdfjsLib.getDocument({ data: uint8Array }).promise;
             window.totalPdfPages = window.pdfDocProxy.numPages;
-            window.currentPdfPage = 1; 
-            
+            window.currentPdfPage = 1;
+
             await window.renderPdfPage(window.currentPdfPage);
-        } catch(e) {
+        } catch (e) {
             console.error(e);
-            area.innerHTML = '<div style="padding:40px; text-align:center; color:#ef4444; font-weight:bold;">❌ Gagal memuat pratinjau dokumen.</div>';
+            area.innerHTML = '<div style="padding:40px; text-align:center; color:#ef4444; font-weight:bold;">❌ Gagal memuat pratinjau dokumen. Pastikan URL berada di Supabase Storage.</div>';
         }
     };
 
@@ -652,14 +665,14 @@
     };
 
     window.eksekusiAccDokumen = async function() {
-        window.saveCurrentPageSignatures(); 
+        window.saveCurrentPageSignatures();
         var totalSignatures = 0; for (var p in window.signaturesByPage) { totalSignatures += window.signaturesByPage[p].length; }
-        if(totalSignatures === 0) return alert("⚠️ Anda belum membubuhkan tanda tangan di halaman manapun.");
+        if (totalSignatures === 0) return alert("⚠️ Anda belum membubuhkan tanda tangan di halaman manapun.");
         document.getElementById('modal-acc').style.display = 'none';
         window.ubahTeksLoading("Mencetak Tanda Tangan & Menyimpan...");
-        
+
         try {
-            if(!window.tempPdfBase64) throw new Error("Memori data PDF kosong.");
+            if (!window.tempPdfBase64) throw new Error("Memori data PDF kosong.");
             var binaryString = atob(window.tempPdfBase64); var len = binaryString.length; var bytes = new Uint8Array(len);
             for (var i = 0; i < len; i++) { bytes[i] = binaryString.charCodeAt(i); }
             const pdfDoc = await PDFLib.PDFDocument.load(bytes);
@@ -668,22 +681,43 @@
 
             for (var pageKey in window.signaturesByPage) {
                 var pageNum = parseInt(pageKey); var sigList = window.signaturesByPage[pageKey];
-                if(sigList.length === 0) continue;
+                if (sigList.length === 0) continue;
                 var targetPage = pdfDoc.getPages()[pageNum - 1]; var { width, height } = targetPage.getSize();
-                sigList.forEach(function(sig){
+                sigList.forEach(function(sig) {
                     var scaleX = width / (sig.refW || width); var scaleY = height / (sig.refH || height);
-                    targetPage.drawImage(embedTtd,{ x: parseFloat(sig.left) * scaleX, y: height - (parseFloat(sig.top) * scaleY) - (sig.height * scaleY), width: sig.width * scaleX, height: sig.height * scaleY });
+                    targetPage.drawImage(embedTtd, { x: parseFloat(sig.left) * scaleX, y: height - (parseFloat(sig.top) * scaleY) - (sig.height * scaleY), width: sig.width * scaleX, height: sig.height * scaleY });
                 });
             }
 
-            var payload = { action: "update_supervisi_acc", id_dokumen: activeDocId, fileName: "ACC_SUPERVISI_" + activeDocId + ".pdf", fileBase64: await pdfDoc.saveAsBase64({dataUri:false}) };
-            var resAcc = await fetch(API_URL, { method: "POST", body: JSON.stringify(payload) });
-            var jsonAcc = await resAcc.json();
-            
-            if(jsonAcc.status === 'success') {
-                alert("✅ Luar Biasa! Berkas berhasil ditandatangani."); window.tempPdfBase64 = null; window.loadDaftarSupervisi();
-            } else { throw new Error(jsonAcc.message); }
-        } catch(e) { alert("❌ Gagal Memproses PDF: " + e.message); } finally { tutupLoading(); }
+            const pdfBytesFinal = await pdfDoc.save();
+            const accPath = `acc/ACC_SUPERVISI_${activeDocId}.pdf`;
+
+            const { error: upAccErr } = await window.sbClient.storage
+                .from(SUPABASE_BUCKET_SUPERVISI)
+                .upload(accPath, new Blob([pdfBytesFinal], { type: 'application/pdf' }), {
+                    contentType: 'application/pdf',
+                    upsert: true
+                });
+            if (upAccErr) throw upAccErr;
+
+            const { data: pubAcc } = window.sbClient.storage
+                .from(SUPABASE_BUCKET_SUPERVISI)
+                .getPublicUrl(accPath);
+
+            const { error: updErr } = await window.sbClient
+                .from('supervisi')
+                .update({ status: 'Sudah ACC', url_acc: pubAcc.publicUrl })
+                .eq('id_dokumen', activeDocId);
+            if (updErr) throw updErr;
+
+            alert("✅ Luar Biasa! Berkas berhasil ditandatangani & disimpan ke Supabase.");
+            window.tempPdfBase64 = null;
+            window.loadDaftarSupervisi();
+        } catch (e) {
+            alert("❌ Gagal Memproses PDF: " + e.message);
+        } finally {
+            tutupLoading();
+        }
     };
 
     window.loadDaftarSupervisi();

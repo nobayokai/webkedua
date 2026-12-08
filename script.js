@@ -1,4 +1,4 @@
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby4w7PBty7uJpJh-2jOZZePkjyx5y36VsEniHchw4f44ogYQdfiIe14TKQKUfU7o36hJA/exec';
+// Migrasi penuh ke Supabase (lihat supabase-config.js)
 
 // ===========================================
 // GLOBAL VARIABLE
@@ -45,25 +45,51 @@ function switchRole(role, elBtn) {
 // =============================================
 async function handleLogin(e) {
     e.preventDefault();
-    const nis   = document.getElementById('input-nis').value.trim();
-    const pass  = document.getElementById('input-pass').value.trim();
+    const nis  = document.getElementById('input-nis').value.trim();
+    const pass = document.getElementById('input-pass').value.trim();
     if (!nis || !pass) { showLoginPopup('error', '⚠️ Harap isi NIS/Email dan Password!'); return; }
 
     const modal = showLoginPopup('loading', '⏳ Sedang verifikasi...');
     try {
-        const params = new URLSearchParams({ action : 'login', role : currentRole, nis : nis, pass : pass });
-        const res  = await fetch(`${SCRIPT_URL}?${params}`);
-        const data = await res.json();
-        modal.remove();
+        const isGuru = (currentRole === 'guru');
+        const tabel = isGuru ? 'portal_akun_guru' : 'portal_akun_siswa';
+        const kolomId = isGuru ? 'Email' : 'NIS';
 
-        if (data.status === 'success') {  
-            localStorage.setItem('user_login', JSON.stringify({ nama: data.nama, role: currentRole, jabatan: data.jabatan, id: data.id, token: data.token }));  
-            updateMenuLogin();  
-            const successModal = showLoginPopup('success', `Selamat datang, ${data.nama}`);  
-            setTimeout(() => { successModal.remove(); const tabBeranda = document.querySelector('.tab'); loadPage('beranda-konten.html', tabBeranda); }, 1500);  
-        } else { showLoginPopup('error', 'Sepertinya data yang kamu masukan salah'); }  
+        const { data: rows, error } = await window.sbClient
+            .from(tabel)
+            .select('*')
+            .ilike(kolomId, nis)
+            .eq('Password', pass)
+            .limit(1);
+
+        modal.remove();
+        if (error) throw error;
+
+        if (rows && rows.length > 0) {
+            const user = rows[0];
+            const idUser = isGuru ? user['Email'] : user['NIS'];
+            const token = btoa(idUser + ':' + Date.now());
+            localStorage.setItem('user_login', JSON.stringify({
+                nama: user['Nama'],
+                role: currentRole,
+                jabatan: isGuru ? (user['Role'] || '') : '',
+                id: idUser,
+                token: token
+            }));
+            updateMenuLogin();
+            const successModal = showLoginPopup('success', `Selamat datang, ${user['Nama']}`);
+            setTimeout(() => {
+                successModal.remove();
+                const tabBeranda = document.querySelector('.tab');
+                loadPage('beranda-konten.html', tabBeranda);
+            }, 1500);
+        } else {
+            showLoginPopup('error', 'Sepertinya data yang kamu masukan salah');
+        }
     } catch (err) {
-        modal.remove(); console.error(err); showLoginPopup('error', '❌ Gagal terhubung ke server!');
+        modal.remove();
+        console.error(err);
+        showLoginPopup('error', '❌ Gagal terhubung ke Supabase!');
     }
 }
 
@@ -188,40 +214,48 @@ window.initAbsensi = async function() {
 window.loadDataAbsensiUtama = async function() {
     var iosLoad = document.getElementById('ios-loading');
     var iosText = document.querySelector('#ios-loading .ios-loading-text');
-    if(iosLoad && iosText) { iosText.textContent = "Menyinkronkan Data..."; iosLoad.classList.add('active'); }
+    if (iosLoad && iosText) { iosText.textContent = "Menyinkronkan Data..."; iosLoad.classList.add('active'); }
 
     try {
-        var [resSiswa, resAbsen, resAgenda] = await Promise.all([
-            fetch(SCRIPT_URL + "?action=get_siswa"),
-            fetch(SCRIPT_URL + "?action=get_rekap_absensi"),
-            fetch(SCRIPT_URL + "?action=get_agenda")
+        var [rowsSiswa, rowsAbsen, rowsAgenda] = await Promise.all([
+            window.sbFetchAll('portal_data_siswa'),
+            window.sbFetchAll('absensi'),
+            window.sbFetchAll('agenda')
         ]);
-        
-        var jsonSiswa = await resSiswa.json();
-        var jsonAbsen = await resAbsen.json();
-        var jsonAgenda = await resAgenda.json();
-        
-        if(jsonSiswa.status === 'success') {
-            globalSiswaAbsen = jsonSiswa.data;
-            window.globalDataAbsensi = jsonAbsen.data || []; 
-            window.globalDataAgenda = jsonAgenda.data || []; 
-            
-            var kelasSet = new Set();
-            globalSiswaAbsen.forEach(function(s) {
-                if(s.kelas && s.nis !== "DUMMY_KELAS") kelasSet.add(s.kelas);
-            });
 
-            var sel = document.getElementById('pilih-kelas-absen');
-            var curr = sel ? sel.value : "";
-            if(sel) {
-                sel.innerHTML = '<option value="">-- Pilih Kelas --</option>';
-                Array.from(kelasSet).sort().forEach(function(k) { sel.innerHTML += `<option value="${k}">${k}</option>`; });
-                if(curr && kelasSet.has(curr)) sel.value = curr;
-            }
+        globalSiswaAbsen = rowsSiswa.map(function(s) {
+            return { nis: s['NIS'], nama: s['Nama Siswa'], kelas: s['Kelas'] };
+        });
+
+        window.globalDataAbsensi = rowsAbsen.map(function(a) {
+            return { tanggal: a.tanggal_hadir, kelas: a.kelas, nis: a.nis, nama: a.nama_siswa, status: a.keterangan };
+        });
+
+        window.globalDataAgenda = rowsAgenda.map(function(ag) {
+            return {
+                id: ag.timestamp || String(ag.id_row),
+                tanggal: ag.tanggal,
+                kegiatan: ag.kegiatan,
+                pembuat: ag.pembuat,
+                kategori: ag.keterangan || 'Kegiatan Sekolah'
+            };
+        });
+
+        var kelasSet = new Set();
+        globalSiswaAbsen.forEach(function(s) {
+            if (s.kelas && s.nis !== "DUMMY_KELAS") kelasSet.add(s.kelas);
+        });
+
+        var sel = document.getElementById('pilih-kelas-absen');
+        var curr = sel ? sel.value : "";
+        if (sel) {
+            sel.innerHTML = '<option value="">-- Pilih Kelas --</option>';
+            Array.from(kelasSet).sort().forEach(function(k) { sel.innerHTML += `<option value="${k}">${k}</option>`; });
+            if (curr && kelasSet.has(curr)) sel.value = curr;
         }
-    } catch(e) { console.log("Gagal load data", e); }
-    
-    if(iosLoad) iosLoad.classList.remove('active');
+    } catch (e) { console.error("Gagal load data Supabase", e); }
+
+    if (iosLoad) iosLoad.classList.remove('active');
     window.renderKalenderAbsensi();
 };
 
@@ -322,45 +356,72 @@ window.simpanAbsenHarian = async function() {
 
     siswaKelas.forEach(function(s) {
         var r = document.querySelector(`input[name="absen_${s.nis}"]:checked`);
-        if(r) dataAbsen.push({ nis: s.nis, nama: s.nama, status: r.value });
+        if (r) dataAbsen.push({ nis: s.nis, nama: s.nama, status: r.value });
     });
 
-    if(dataAbsen.length === 0) return alert("Tidak ada data siswa untuk diabsen.");
+    if (dataAbsen.length === 0) return alert("Tidak ada data siswa untuk diabsen.");
     document.getElementById('modal-absen-harian').classList.remove('active');
-    
+
     var iosLoad = document.getElementById('ios-loading');
     var iosText = document.querySelector('#ios-loading .ios-loading-text');
-    if(iosLoad && iosText) { iosText.textContent = "Menyimpan..."; iosLoad.classList.add('active'); }
-
-    var payload = { action: "submit_absensi", tanggal: tglPilihanAbsen, kelas: kelas, data_absen: dataAbsen };
+    if (iosLoad && iosText) { iosText.textContent = "Menyimpan..."; iosLoad.classList.add('active'); }
 
     try {
-        await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(payload) });
-        await window.loadDataAbsensiUtama(); 
-    } catch(e) { alert("Gagal menyimpan data!"); } 
-    finally {
-        if(iosLoad) iosLoad.classList.remove('active'); 
+        const { error: delErr } = await window.sbClient
+            .from('absensi')
+            .delete()
+            .eq('tanggal_hadir', tglPilihanAbsen)
+            .eq('kelas', kelas);
+        if (delErr) throw delErr;
+
+        const nowStr = new Date().toLocaleString('id-ID');
+        const rowsInsert = dataAbsen.map(function(item) {
+            return {
+                timestamp: nowStr,
+                tanggal_hadir: tglPilihanAbsen,
+                kelas: kelas,
+                nis: String(item.nis),
+                nama_siswa: item.nama,
+                keterangan: item.status
+            };
+        });
+
+        const { error: insErr } = await window.sbClient.from('absensi').insert(rowsInsert);
+        if (insErr) throw insErr;
+
+        await window.loadDataAbsensiUtama();
         alert("✅ Absensi berhasil disimpan/diperbarui!");
+    } catch (e) {
+        console.error(e);
+        alert("❌ Gagal menyimpan data: " + e.message);
+    } finally {
+        if (iosLoad) iosLoad.classList.remove('active');
     }
 };
 
 window.bukaModalTambahKelas = function() { document.getElementById('modal-tambah-kelas').classList.add('active'); };
 window.simpanKelasBaru = async function() {
-    var namaKelas = document.getElementById('input-kelas-baru').value;
-    if(!namaKelas) return alert("Nama kelas wajib diisi!");
+    var namaKelas = document.getElementById('input-kelas-baru').value.trim();
+    if (!namaKelas) return alert("Nama kelas wajib diisi!");
     document.getElementById('modal-tambah-kelas').classList.remove('active');
     var iosLoad = document.getElementById('ios-loading');
     var iosText = document.querySelector('#ios-loading .ios-loading-text');
-    if(iosLoad && iosText) { iosText.textContent = "Menyimpan..."; iosLoad.classList.add('active'); }
+    if (iosLoad && iosText) { iosText.textContent = "Menyimpan..."; iosLoad.classList.add('active'); }
 
-    var payload = { action: "add_siswa_kelas", kelas: namaKelas, nis: "DUMMY_KELAS", nama: "DUMMY_KELAS" };
     try {
-        await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(payload) });
+        const { error } = await window.sbClient.from('portal_data_siswa').insert([{
+            "Tanggal": new Date().toLocaleString('id-ID'),
+            "NIS": "DUMMY_KELAS",
+            "Nama Siswa": "DUMMY_KELAS",
+            "Kelas": namaKelas
+        }]);
+        if (error) throw error;
         await window.loadDataAbsensiUtama();
-    } catch(e) { alert("Gagal!"); }
-    finally {
+    } catch (e) {
+        alert("❌ Gagal menyimpan kelas: " + e.message);
+    } finally {
         document.getElementById('input-kelas-baru').value = "";
-        if(iosLoad) iosLoad.classList.remove('active');
+        if (iosLoad) iosLoad.classList.remove('active');
     }
 };
 
@@ -372,24 +433,30 @@ window.bukaModalTambahSiswa = function() {
 };
 window.simpanSiswaBaru = async function() {
     var kelas = document.getElementById('add-kelas').value;
-    var nis = document.getElementById('add-nis').value;
-    var nama = document.getElementById('add-nama').value;
-    if(!nis || !nama) return alert("Wajib diisi!");
+    var nis = document.getElementById('add-nis').value.trim();
+    var nama = document.getElementById('add-nama').value.trim();
+    if (!nis || !nama) return alert("Wajib diisi!");
 
     document.getElementById('modal-tambah-siswa').classList.remove('active');
     var iosLoad = document.getElementById('ios-loading');
     var iosText = document.querySelector('#ios-loading .ios-loading-text');
-    if(iosLoad && iosText) { iosText.textContent = "Menyimpan..."; iosLoad.classList.add('active'); }
+    if (iosLoad && iosText) { iosText.textContent = "Menyimpan..."; iosLoad.classList.add('active'); }
 
-    var payload = { action: "add_siswa_kelas", kelas: kelas, nis: nis, nama: nama };
     try {
-        await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(payload) });
+        const { error } = await window.sbClient.from('portal_data_siswa').insert([{
+            "Tanggal": new Date().toLocaleString('id-ID'),
+            "NIS": nis,
+            "Nama Siswa": nama,
+            "Kelas": kelas
+        }]);
+        if (error) throw error;
         await window.loadDataAbsensiUtama();
-    } catch(e) { alert("Gagal!"); }
-    finally {
+    } catch (e) {
+        alert("❌ Gagal menyimpan siswa: " + e.message);
+    } finally {
         document.getElementById('add-nis').value = "";
         document.getElementById('add-nama').value = "";
-        if(iosLoad) iosLoad.classList.remove('active');
+        if (iosLoad) iosLoad.classList.remove('active');
     }
 };
 

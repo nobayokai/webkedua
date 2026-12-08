@@ -113,7 +113,7 @@
 </div>
 
 <script>
-    const LINK_GAS_AGENDA = "https://script.google.com/macros/s/AKfycby4w7PBty7uJpJh-2jOZZePkjyx5y36VsEniHchw4f44ogYQdfiIe14TKQKUfU7o36hJA/exec";
+    // Migrasi penuh ke Supabase (menggunakan window.sbClient dari supabase-config.js)
     let editingAgendaId = null;
     let globalAgendaData = []; // Penyimpanan mentah untuk keperluan filter dan sort tanpa load ulang
 
@@ -138,41 +138,37 @@
     async function loadDaftarAgenda() {
         tampilkanSpinnerAgenda("Menyinkronkan Daftar Agenda...");
         try {
-            const res = await fetch(LINK_GAS_AGENDA + "?action=get_agenda");
-            const result = await res.json();
-            
-            if(result.status === 'success') {
-                globalAgendaData = result.data;
-                
-                // Populasikan Dropdown Tahun secara Otomatis berdasarkan database
-                const setTahun = new Set();
-                globalAgendaData.forEach(ag => {
-                    let d = parseDateAman(ag.tanggal);
-                    if(!isNaN(d.getTime())) setTahun.add(d.getFullYear());
-                });
+            const rows = await window.sbFetchAll('agenda');
+            globalAgendaData = rows.map(r => ({
+                id: r.id_row,
+                tanggal: r.tanggal,
+                kegiatan: r.kegiatan,
+                pembuat: r.pembuat,
+                kategori: r.keterangan || "Kegiatan Sekolah"
+            }));
 
-                const dropdownTahun = document.getElementById('filter-tahun');
-                const prevVal = dropdownTahun.value;
-                dropdownTahun.innerHTML = '<option value="ALL">Semua Tahun</option>';
-                
-                // Urutkan tahun dari yang terbaru
-                Array.from(setTahun).sort().reverse().forEach(thn => {
-                    dropdownTahun.innerHTML += `<option value="${thn}">${thn}</option>`;
-                });
-                
-                // Tahan pilihan pengguna jika refresh
-                if(prevVal !== "ALL" && setTahun.has(parseInt(prevVal))) {
-                    dropdownTahun.value = prevVal;
-                }
+            const setTahun = new Set();
+            globalAgendaData.forEach(ag => {
+                let d = parseDateAman(ag.tanggal);
+                if (!isNaN(d.getTime())) setTahun.add(d.getFullYear());
+            });
 
-                // Mulai filter dan tampilkan
-                renderAgendaList();
-            } else {
-                document.getElementById('list-agenda-container').innerHTML = "<div style='text-align:center; padding:30px; background:white; border-radius:12px; color:#9ca3af;'>Gagal menarik data dari server.</div>";
+            const dropdownTahun = document.getElementById('filter-tahun');
+            const prevVal = dropdownTahun.value;
+            dropdownTahun.innerHTML = '<option value="ALL">Semua Tahun</option>';
+
+            Array.from(setTahun).sort().reverse().forEach(thn => {
+                dropdownTahun.innerHTML += `<option value="${thn}">${thn}</option>`;
+            });
+
+            if (prevVal !== "ALL" && setTahun.has(parseInt(prevVal))) {
+                dropdownTahun.value = prevVal;
             }
-        } catch(e) {
+
+            renderAgendaList();
+        } catch (e) {
             console.error(e);
-            document.getElementById('list-agenda-container').innerHTML = "<p style='color:red; text-align:center;'>❌ Gagal terhubung ke server.</p>";
+            document.getElementById('list-agenda-container').innerHTML = "<p style='color:red; text-align:center;'>❌ Gagal terhubung ke Supabase.</p>";
         }
         sembunyikanSpinnerAgenda();
     }
@@ -280,68 +276,52 @@
     }
 
     async function hapusAgenda(id) {
-        if(!confirm("⚠️ Yakin ingin menghapus agenda ini secara permanen dari database?")) return;
-        
+        if (!confirm("⚠️ Yakin ingin menghapus agenda ini secara permanen dari database?")) return;
         tampilkanSpinnerAgenda("Menghapus Agenda...");
         try {
-            const response = await fetch(LINK_GAS_AGENDA, {
-                method: "POST",
-                body: JSON.stringify({ action: 'delete_agenda', id: id })
-            });
-            const result = await response.json();
-            if(result.status === 'success') {
-                loadDaftarAgenda();
-            } else {
-                alert("Gagal menghapus: " + result.message);
-                sembunyikanSpinnerAgenda();
-            }
-        } catch(e) {
-            alert("Terjadi kesalahan jaringan.");
+            const { error } = await window.sbClient.from('agenda').delete().eq('id_row', id);
+            if (error) throw error;
+            loadDaftarAgenda();
+        } catch (e) {
+            alert("Gagal menghapus: " + e.message);
             sembunyikanSpinnerAgenda();
         }
     }
 
     async function submitAgendaForm(e) {
         e.preventDefault();
-        
         const userLoginData = localStorage.getItem('user_login');
         let namaGuru = 'Admin/Guru';
-        if(userLoginData) {
+        if (userLoginData) {
             const parsedData = JSON.parse(userLoginData);
             namaGuru = parsedData.nama || 'Guru';
         }
-        
+
         const isEditing = (editingAgendaId !== null);
-        const payload = {
-            action: isEditing ? 'edit_agenda' : 'add_agenda',
-            id: editingAgendaId,
+        const rowData = {
             tanggal: document.getElementById('input-tanggal-agenda').value,
             kegiatan: document.getElementById('input-nama-agenda').value,
-            kategori: document.getElementById('input-kategori-agenda').value,
+            keterangan: document.getElementById('input-kategori-agenda').value,
             pembuat: namaGuru
         };
 
         tampilkanSpinnerAgenda(isEditing ? "Menyimpan Perubahan..." : "Menambahkan Agenda...");
-
         try {
-            const response = await fetch(LINK_GAS_AGENDA, {
-                method: "POST",
-                body: JSON.stringify(payload)
-            });
-            
-            const result = await response.json();
-            
-            if (result.status === 'success') {
-                alert(isEditing ? "✅ Perubahan berhasil disimpan!" : "✅ Agenda berhasil ditambahkan!");
-                resetModeAgenda();
-                loadDaftarAgenda(); // Refresh Daftar Otomatis dari Database
+            let res;
+            if (isEditing) {
+                res = await window.sbClient.from('agenda').update(rowData).eq('id_row', editingAgendaId);
             } else {
-                alert("❌ Gagal: " + result.message);
-                sembunyikanSpinnerAgenda();
+                rowData.timestamp = String(Date.now());
+                res = await window.sbClient.from('agenda').insert([rowData]);
             }
+            if (res.error) throw res.error;
+
+            alert(isEditing ? "✅ Perubahan berhasil disimpan!" : "✅ Agenda berhasil ditambahkan!");
+            resetModeAgenda();
+            loadDaftarAgenda();
         } catch (error) {
             console.error("Detail Error:", error);
-            alert("❌ Terjadi kesalahan jaringan.");
+            alert("❌ Gagal: " + error.message);
             sembunyikanSpinnerAgenda();
         }
     }
