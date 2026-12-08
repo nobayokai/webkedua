@@ -5,7 +5,7 @@
 // Project Settings -> API -> Project URL & anon public key
 
 const SUPABASE_URL = 'https://oymqvhnnildxjzditspj.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_cC4V71R2tZ6cTGXtplcFEw_93AwvCTz';
+const SUPABASE_ANON_KEY = 'sb_publishable_yEOkpdCgOpEYip1NzmClUQ_EdBfpFYl';
 const SUPABASE_BUCKET_SUPERVISI = 'supervisi-pdf';
 
 if (!window.sbClient && window.supabase) {
