@@ -221,7 +221,7 @@ window.loadDataAbsensiUtama = async function() {
         var [rowsSiswa, rowsAbsen, rowsAgenda] = await Promise.all([
             window.sbFetchAll('portal_data_siswa'),
             window.sbFetchAll('absensi'),
-            window.sbFetchAll('agenda')
+            window.sbFetchAll('agenda', 'id', true)
         ]);
 
         globalSiswaAbsen = rowsSiswa.map(function(s) {
@@ -234,10 +234,11 @@ window.loadDataAbsensiUtama = async function() {
 
         window.globalDataAgenda = rowsAgenda.map(function(ag) {
             return {
-                id: ag.timestamp || String(ag.id_row),
+                id: String(ag.id || ag.id_row || ''),
                 tanggal: ag.tanggal,
-                kegiatan: ag.kegiatan,
-                pembuat: ag.pembuat,
+                kegiatan: ag.nama_kegiatan || ag.kegiatan || '',
+                tahun_ajaran: ag.tahun_ajaran || '',
+                pembuat: ag.tahun_ajaran ? ('TA ' + ag.tahun_ajaran) : (ag.pembuat || 'Sekolah'),
                 kategori: ag.keterangan || 'Kegiatan Sekolah'
             };
         });

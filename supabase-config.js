@@ -80,14 +80,15 @@ window.sbFetchAll = async function(tableName, orderCol = 'id_row', ascending = t
                 const action = urlObj.searchParams.get('action') || '';
 
                 if (action === 'get_agenda') {
-                    const rows = await window.sbFetchAll('agenda');
+                    const rows = await window.sbFetchAll('agenda', 'id', true);
                     return jsonRes({
                         status: 'success',
                         data: rows.map(r => ({
-                            id: r.id_row,
+                            id: r.id || r.id_row,
                             tanggal: r.tanggal,
-                            kegiatan: r.kegiatan,
-                            pembuat: r.pembuat,
+                            kegiatan: r.nama_kegiatan || r.kegiatan || '',
+                            tahun_ajaran: r.tahun_ajaran || '',
+                            pembuat: r.tahun_ajaran ? ('TA ' + r.tahun_ajaran) : (r.pembuat || 'Sekolah'),
                             kategori: r.keterangan || 'Kegiatan Sekolah'
                         }))
                     });

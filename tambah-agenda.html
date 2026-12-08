@@ -38,9 +38,15 @@
     <div style="background: rgba(255,255,255,0.8); padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-top: 15px; margin-bottom: 25px;">
         <h3 id="form-title" style="margin-top:0; color:#374151;">✨ Tambah Agenda Baru</h3>
         <form id="form-agenda" onsubmit="submitAgendaForm(event)" style="display: flex; flex-direction: column; gap: 15px;">
-            <div>
-                <label style="font-weight: bold; font-size: 14px; color: #4b5563;">Tanggal Kegiatan</label>
-                <input type="date" id="input-tanggal-agenda" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #d1d5db; margin-top: 5px; box-sizing:border-box;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div>
+                    <label style="font-weight: bold; font-size: 14px; color: #4b5563;">Tanggal Kegiatan</label>
+                    <input type="date" id="input-tanggal-agenda" onchange="autoIsiTahunAjaran()" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #d1d5db; margin-top: 5px; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-weight: bold; font-size: 14px; color: #4b5563;">Tahun Ajaran</label>
+                    <input type="text" id="input-tahun-ajaran-agenda" placeholder="Contoh: 2026/2027" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #d1d5db; margin-top: 5px; box-sizing:border-box;">
+                </div>
             </div>
 
             <div>
@@ -135,15 +141,31 @@
         }
     }
 
+    function hitungTahunAjaranDariTanggal(tglStr) {
+        let d = parseDateAman(tglStr);
+        if (isNaN(d.getTime())) d = new Date();
+        const thn = d.getFullYear();
+        const bln = d.getMonth() + 1; // 1-12
+        return (bln >= 7) ? `${thn}/${thn + 1}` : `${thn - 1}/${thn}`;
+    }
+
+    function autoIsiTahunAjaran() {
+        const tgl = document.getElementById('input-tanggal-agenda').value;
+        const inputTA = document.getElementById('input-tahun-ajaran-agenda');
+        if (tgl && inputTA) {
+            inputTA.value = hitungTahunAjaranDariTanggal(tgl);
+        }
+    }
+
     async function loadDaftarAgenda() {
         tampilkanSpinnerAgenda("Menyinkronkan Daftar Agenda...");
         try {
-            const rows = await window.sbFetchAll('agenda');
+            const rows = await window.sbFetchAll('agenda', 'id', true);
             globalAgendaData = rows.map(r => ({
-                id: r.id_row,
-                tanggal: r.tanggal,
-                kegiatan: r.kegiatan,
-                pembuat: r.pembuat,
+                id: r.id,
+                tanggal: r.tanggal || '',
+                kegiatan: r.nama_kegiatan || r.kegiatan || '',
+                tahun_ajaran: r.tahun_ajaran || hitungTahunAjaranDariTanggal(r.tanggal),
                 kategori: r.keterangan || "Kegiatan Sekolah"
             }));
 
@@ -175,40 +197,34 @@
 
     function renderAgendaList() {
         const container = document.getElementById('list-agenda-container');
-        
-        // Ambil Nilai Filter
+
         const filterThn = document.getElementById('filter-tahun').value;
         const filterBln = document.getElementById('filter-bulan').value;
         const sortTgl = document.getElementById('sort-tanggal').value;
 
-        // 1. Lakukan Filter
         let dataTampil = globalAgendaData.filter(ag => {
             let d = parseDateAman(ag.tanggal);
-            if(isNaN(d.getTime())) return true; // Biarkan data yang formatnya aneh tetap lewat agar bisa dihapus
-            
+            if(isNaN(d.getTime())) return true;
             if (filterThn !== "ALL" && d.getFullYear() !== parseInt(filterThn)) return false;
             if (filterBln !== "ALL" && d.getMonth() !== parseInt(filterBln)) return false;
             return true;
         });
 
-        // 2. Lakukan Sorting (Urutkan)
         dataTampil.sort((a, b) => {
             let da = parseDateAman(a.tanggal).getTime();
             let db = parseDateAman(b.tanggal).getTime();
             if(isNaN(da)) da = 0;
             if(isNaN(db)) db = 0;
-            
-            return sortTgl === 'ASC' ? da - db : db - da; // ASC (Lama ke Baru), DESC (Baru ke Lama)
+            return sortTgl === 'ASC' ? da - db : db - da;
         });
 
-        // 3. Render ke dalam DOM
         container.innerHTML = "";
         if(dataTampil.length > 0) {
             dataTampil.forEach(ag => {
-                const safeKegiatan = ag.kegiatan.replace(/'/g, "\\'").replace(/"/g, "&quot;");
-                const safeKategori = ag.kategori.replace(/'/g, "\\'");
-                
-                // Cari format cantik untuk ditampilkan
+                const safeKegiatan = String(ag.kegiatan || '').replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+                const safeKategori = String(ag.kategori || '').replace(/'/g, "\\'");
+                const safeTA = String(ag.tahun_ajaran || '').replace(/'/g, "\\'");
+
                 let teksTgl = ag.tanggal;
                 let dTemp = parseDateAman(ag.tanggal);
                 if(!isNaN(dTemp.getTime())) {
@@ -218,19 +234,19 @@
                 let badgeClass = "badge";
                 if(ag.kategori.includes("Libur")) badgeClass += " badge-Libur";
                 if(ag.kategori.includes("Ujian")) badgeClass += " badge-Ujian";
-                
+
                 container.innerHTML += `
                     <div class="agenda-card">
                         <div class="agenda-info">
                             <div style="margin-bottom: 5px;">
-                                <span style="font-weight: 900; color: #111827; font-size:15px;">${teksTgl}</span> 
+                                <span style="font-weight: 900; color: #111827; font-size:15px;">${teksTgl}</span>
                                 <span class="${badgeClass}">${ag.kategori}</span>
                             </div>
                             <div style="color: #4b5563; font-size: 13px; line-height:1.5;">${ag.kegiatan}</div>
-                            <div style="font-size: 11px; color: #9ca3af; margin-top: 5px;">👨‍🏫 Oleh: ${ag.pembuat}</div>
+                            <div style="font-size: 11px; color: #9ca3af; margin-top: 5px;">📚 Tahun Ajaran: ${ag.tahun_ajaran || '-'}</div>
                         </div>
                         <div class="agenda-actions">
-                            <button class="btn-sm btn-edit" onclick="setEditAgenda('${ag.id}', '${ag.tanggal}', '${safeKategori}', '${safeKegiatan}')">✏️ Edit</button>
+                            <button class="btn-sm btn-edit" onclick="setEditAgenda('${ag.id}', '${ag.tanggal}', '${safeKategori}', '${safeKegiatan}', '${safeTA}')">✏️ Edit</button>
                             <button class="btn-sm btn-delete" onclick="hapusAgenda('${ag.id}')">🗑️ Hapus</button>
                         </div>
                     </div>
@@ -241,34 +257,44 @@
         }
     }
 
-    function setEditAgenda(id, tgl, kategori, kegiatan) {
+    function setEditAgenda(id, tgl, kategori, kegiatan, tahunAjaran) {
         editingAgendaId = id;
-        
-        // Bersihkan format input Date (wajib YYYY-MM-DD untuk element input type date)
+
         let tglBersih = tgl;
         let dParsed = parseDateAman(tgl);
         if(!isNaN(dParsed.getTime())) {
             tglBersih = dParsed.toISOString().substring(0, 10);
-        } else if(tgl.includes("T")) { 
-            tglBersih = tgl.substring(0, 10); 
+        } else if(tgl && tgl.includes("T")) {
+            tglBersih = tgl.substring(0, 10);
         }
 
         document.getElementById('input-tanggal-agenda').value = tglBersih;
-        document.getElementById('input-kategori-agenda').value = kategori;
+        document.getElementById('input-tahun-ajaran-agenda').value = tahunAjaran || hitungTahunAjaranDariTanggal(tglBersih);
+
+        const selKat = document.getElementById('input-kategori-agenda');
+        const opsiAda = Array.from(selKat.options).some(o => o.value === kategori);
+        if (!opsiAda && kategori) {
+            const opt = document.createElement('option');
+            opt.value = kategori;
+            opt.textContent = kategori;
+            selKat.appendChild(opt);
+        }
+        selKat.value = kategori || 'Kegiatan Sekolah';
         document.getElementById('input-nama-agenda').value = kegiatan;
-        
+
         document.getElementById('form-title').innerHTML = "✏️ Edit Agenda";
         document.getElementById('btn-submit-agenda').innerHTML = "Simpan Perubahan";
         document.getElementById('btn-submit-agenda').style.background = "#f59e0b";
         document.getElementById('btn-cancel-edit').style.display = "block";
-        
-        // Scroll layar kembali ke atas untuk mengisi form
+
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function resetModeAgenda() {
         editingAgendaId = null;
         document.getElementById('form-agenda').reset();
+        const inputTA = document.getElementById('input-tahun-ajaran-agenda');
+        if (inputTA) inputTA.value = hitungTahunAjaranDariTanggal(new Date().toISOString().substring(0, 10));
         document.getElementById('form-title').innerHTML = "✨ Tambah Agenda Baru";
         document.getElementById('btn-submit-agenda').innerHTML = "💾 Simpan Agenda";
         document.getElementById('btn-submit-agenda').style.background = "var(--green)";
@@ -279,7 +305,7 @@
         if (!confirm("⚠️ Yakin ingin menghapus agenda ini secara permanen dari database?")) return;
         tampilkanSpinnerAgenda("Menghapus Agenda...");
         try {
-            const { error } = await window.sbClient.from('agenda').delete().eq('id_row', id);
+            const { error } = await window.sbClient.from('agenda').delete().eq('id', id);
             if (error) throw error;
             loadDaftarAgenda();
         } catch (e) {
@@ -290,33 +316,28 @@
 
     async function submitAgendaForm(e) {
         e.preventDefault();
-        const userLoginData = localStorage.getItem('user_login');
-        let namaGuru = 'Admin/Guru';
-        if (userLoginData) {
-            const parsedData = JSON.parse(userLoginData);
-            namaGuru = parsedData.nama || 'Guru';
-        }
 
         const isEditing = (editingAgendaId !== null);
+        const tglVal = document.getElementById('input-tanggal-agenda').value;
+        const taVal = document.getElementById('input-tahun-ajaran-agenda').value.trim() || hitungTahunAjaranDariTanggal(tglVal);
         const rowData = {
-            tanggal: document.getElementById('input-tanggal-agenda').value,
-            kegiatan: document.getElementById('input-nama-agenda').value,
-            keterangan: document.getElementById('input-kategori-agenda').value,
-            pembuat: namaGuru
+            tahun_ajaran: taVal,
+            tanggal: tglVal,
+            nama_kegiatan: document.getElementById('input-nama-agenda').value.trim(),
+            keterangan: document.getElementById('input-kategori-agenda').value
         };
 
         tampilkanSpinnerAgenda(isEditing ? "Menyimpan Perubahan..." : "Menambahkan Agenda...");
         try {
             let res;
             if (isEditing) {
-                res = await window.sbClient.from('agenda').update(rowData).eq('id_row', editingAgendaId);
+                res = await window.sbClient.from('agenda').update(rowData).eq('id', editingAgendaId);
             } else {
-                rowData.timestamp = String(Date.now());
                 res = await window.sbClient.from('agenda').insert([rowData]);
             }
             if (res.error) throw res.error;
 
-            alert(isEditing ? "✅ Perubahan berhasil disimpan!" : "✅ Agenda berhasil ditambahkan!");
+            alert(isEditing ? "✅ Perubahan berhasil disimpan & tersinkron ke kedua website!" : "✅ Agenda berhasil ditambahkan & tersinkron ke kedua website!");
             resetModeAgenda();
             loadDaftarAgenda();
         } catch (error) {
@@ -326,6 +347,12 @@
         }
     }
 
-    // Load list pertama kali tab ini dibuka (Jeda sedikit agar animasi masuk smooth)
+    // Set default Tahun Ajaran saat halaman dibuka
+    const _initTA = document.getElementById('input-tahun-ajaran-agenda');
+    if (_initTA && !_initTA.value) {
+        _initTA.value = hitungTahunAjaranDariTanggal(new Date().toISOString().substring(0, 10));
+    }
+
+    // Load list pertama kali tab ini dibuka
     setTimeout(loadDaftarAgenda, 200);
 </script>

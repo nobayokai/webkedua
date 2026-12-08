@@ -544,22 +544,56 @@
     // =========================================================================
     const MAP_KOLOM_SUPABASE = {
         agenda: {
-            headers: ["Timestamp", "Tanggal", "Kegiatan", "Pembuat", "Keterangan"],
-            cols: ["timestamp", "tanggal", "kegiatan", "pembuat", "keterangan"]
+            orderCol: "id",
+            headers: ["Tahun Ajaran", "Tanggal", "Nama Kegiatan", "Keterangan"],
+            cols: ["tahun_ajaran", "tanggal", "nama_kegiatan", "keterangan"]
         },
         absensi: {
+            orderCol: "id_row",
             headers: ["Timestamp", "Tanggal Hadir", "Kelas", "NIS", "Nama Siswa", "Keterangan"],
             cols: ["timestamp", "tanggal_hadir", "kelas", "nis", "nama_siswa", "keterangan"]
         },
         supervisi: {
+            orderCol: "id_row",
             headers: ["Timestamp", "ID Dokumen", "Nama Guru", "Role", "Jenis Dokumen", "Status", "URL Asli", "URL ACC", "Keterangan", "Tahun Ajaran", "Kelas"],
             cols: ["timestamp", "id_dokumen", "nama_guru", "role", "jenis_dokumen", "status", "url_asli", "url_acc", "keterangan", "tahun_ajaran", "kelas"]
         }
     };
 
+    function normalisasiTanggalIso(val) {
+        if (!val) return null;
+        let s = String(val).trim().replace(/['"]/g, '');
+        if (s.length >= 10 && /^\d{4}-\d{2}-\d{2}/.test(s)) {
+            let [y, m, d] = s.substring(0, 10).split('-').map(Number);
+            // Tangani typo format YYYY-DD-MM (misal 2027-28-05 -> 2027-05-28)
+            if (m > 12 && d >= 1 && d <= 12) {
+                [m, d] = [d, m];
+            }
+            if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+                return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            }
+        }
+        const mSlash = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+        if (mSlash) {
+            const d = Number(mSlash[1]), m = Number(mSlash[2]), y = Number(mSlash[3]);
+            if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+                return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            }
+        }
+        return null;
+    }
+
+    function hitungTahunAjaran(tglIso) {
+        if (!tglIso) return '2026/2027';
+        const parts = tglIso.split('-').map(Number);
+        const y = parts[0], m = parts[1];
+        if (!y || !m) return '2026/2027';
+        return (m >= 7) ? `${y}/${y + 1}` : `${y - 1}/${y}`;
+    }
+
     async function ambilTabelSebagai2D(key) {
         const cfg = MAP_KOLOM_SUPABASE[key];
-        const rows = await window.sbFetchAll(key);
+        const rows = await window.sbFetchAll(key, cfg.orderCol || 'id_row', true);
         const out = [cfg.headers];
         rows.forEach(r => out.push(cfg.cols.map(c => (r[c] !== null && r[c] !== undefined) ? String(r[c]) : '')));
         return out;
@@ -627,13 +661,37 @@
         const cfg = MAP_KOLOM_SUPABASE[tableName];
         await kosongkanTabelSupabase(tableName);
 
-        const records = rows2D.slice(1).map(r => {
-            const obj = {};
-            cfg.cols.forEach((col, idx) => {
-                obj[col] = r[idx] !== undefined ? String(r[idx]) : '';
+        const rawHeaders = (rows2D[0] || []).map(h => String(h || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '_'));
+        let records = [];
+
+        if (tableName === 'agenda') {
+            const idxTgl = rawHeaders.findIndex(h => h === 'tanggal');
+            const idxKeg = rawHeaders.findIndex(h => h === 'nama_kegiatan' || h === 'kegiatan');
+            const idxKet = rawHeaders.findIndex(h => h === 'keterangan' || h === 'kategori');
+            const idxTA  = rawHeaders.findIndex(h => h === 'tahun_ajaran');
+
+            records = rows2D.slice(1).map(r => {
+                const tglIso = normalisasiTanggalIso(idxTgl >= 0 ? r[idxTgl] : r[1]);
+                if (!tglIso) return null;
+                const keg = idxKeg >= 0 ? String(r[idxKeg] || '') : String(r[2] || '');
+                const ket = idxKet >= 0 ? String(r[idxKet] || '') : String(r[3] || '');
+                const taRaw = idxTA >= 0 ? String(r[idxTA] || '').trim() : '';
+                return {
+                    tahun_ajaran: taRaw || hitungTahunAjaran(tglIso),
+                    tanggal: tglIso,
+                    nama_kegiatan: keg,
+                    keterangan: ket
+                };
+            }).filter(Boolean);
+        } else {
+            records = rows2D.slice(1).map(r => {
+                const obj = {};
+                cfg.cols.forEach((col, idx) => {
+                    obj[col] = r[idx] !== undefined ? String(r[idx]) : '';
+                });
+                return obj;
             });
-            return obj;
-        });
+        }
 
         const BATCH_SIZE = 200;
         for (let i = 0; i < records.length; i += BATCH_SIZE) {

@@ -194,12 +194,13 @@
             }
 
             try {
-                const rows = await window.sbFetchAll('agenda');
+                const rows = await window.sbFetchAll('agenda', 'id', true);
                 const globalAgenda = rows.map(item => {
                     let tgl = item.tanggal ? String(item.tanggal).replace(/['"]/g, '').trim() : "";
                     if (tgl.length > 10) tgl = tgl.substring(0, 10);
                     return {
                         ...item,
+                        kegiatan: item.nama_kegiatan || item.kegiatan || '',
                         kategori: item.keterangan || 'Kegiatan Sekolah',
                         tanggalBersih: tgl
                     };
