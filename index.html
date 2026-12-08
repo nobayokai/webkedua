@@ -80,6 +80,8 @@
             }
         }
     </style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js?v=sb3"></script>
 </head>
 <body>
     <div class="mobile-glass-overlay" id="mobile-overlay" onclick="toggleMobileWidget()"></div>
@@ -94,7 +96,7 @@
         if (widgetKiriSudahDimuat) return;
         widgetKiriSudahDimuat = true;
 
-        fetch('animasi-kiri.html')
+        fetch('animasi-kiri.html?v=' + Date.now(), { cache: 'no-store' })
             .then(response => response.text())
             .then(data => {
                 document.getElementById('kiri-statis').innerHTML = data;
@@ -170,9 +172,7 @@
             overlay.classList.toggle('active');
         }
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supabase-config.js"></script>
-    <script src="script.js"></script>
+    <script src="script.js?v=sb3"></script>
     
     
 </body>
