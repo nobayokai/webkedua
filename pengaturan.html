@@ -1,0 +1,657 @@
+<style>
+    .pengaturan-wrap {
+        width: 100%;
+        box-sizing: border-box;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .pengaturan-header {
+        border-bottom: 2px solid #d3c5ab;
+        padding-bottom: 12px;
+        margin-bottom: 22px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+    }
+    .pengaturan-header h2 {
+        margin: 0;
+        font-family: 'Georgia', serif;
+        color: #5c4633;
+        font-size: 24px;
+    }
+    .pengaturan-header p {
+        margin: 4px 0 0 0;
+        font-size: 13px;
+        color: #7c6753;
+    }
+    .btn-backup-all {
+        background: #047857;
+        color: white;
+        border: none;
+        padding: 10px 18px;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(4, 120, 87, 0.25);
+        transition: all 0.2s;
+    }
+    .btn-backup-all:hover {
+        background: #065f46;
+        transform: translateY(-1px);
+    }
+    .db-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 18px;
+    }
+    .db-card {
+        background: #f8f1e3;
+        border: 1.5px solid #d3c5ab;
+        border-radius: 14px;
+        padding: 20px;
+        box-shadow: 0 4px 14px rgba(92, 70, 51, 0.08);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 14px;
+    }
+    .db-card-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .db-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: #e6d3b8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        flex-shrink: 0;
+    }
+    .db-card h3 {
+        margin: 0;
+        font-family: 'Georgia', serif;
+        color: #5c4633;
+        font-size: 17px;
+    }
+    .db-card p {
+        margin: 4px 0 0 0;
+        font-size: 12.5px;
+        color: #6b5a49;
+        line-height: 1.45;
+    }
+    .db-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .db-btn {
+        width: 100%;
+        padding: 10px 14px;
+        border: none;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: all 0.2s;
+    }
+    .db-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+    .db-btn.backup { background: #10b981; color: white; }
+    .db-btn.restore { background: #3b82f6; color: white; }
+    .db-btn.reset { background: #ef4444; color: white; }
+    .pengaturan-note {
+        margin-top: 22px;
+        padding: 14px 16px;
+        background: #fef3c7;
+        border-left: 4px solid #f59e0b;
+        border-radius: 8px;
+        font-size: 13px;
+        color: #78350f;
+        line-height: 1.5;
+    }
+    .supabase-badge {
+        display: inline-block;
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #a7f3d0;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 6px;
+        margin-top: 6px;
+    }
+    .pengaturan-loading {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(4px);
+        z-index: 999999;
+        align-items: center;
+        justify-content: center;
+    }
+    .pengaturan-loading.active { display: flex; }
+    .pengaturan-loading-box {
+        background: #fcf5e3;
+        border: 2px solid #bba382;
+        padding: 24px 32px;
+        border-radius: 16px;
+        text-align: center;
+        box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        color: #5c4633;
+        font-weight: 600;
+    }
+    .pengaturan-spinner {
+        width: 36px;
+        height: 36px;
+        border: 4px solid #e6d3b8;
+        border-top-color: #8c7355;
+        border-radius: 50%;
+        animation: spinPengaturan 0.8s linear infinite;
+        margin: 0 auto 12px auto;
+    }
+    @keyframes spinPengaturan { to { transform: rotate(360deg); } }
+</style>
+
+<div class="pengaturan-wrap" id="panel-pengaturan">
+    <div id="pengaturan-akses-ditolak" style="display:none; text-align:center; padding: 50px 20px;">
+        <h2 style="color:#dc2626; font-family:'Georgia', serif;">⛔ Akses Ditolak</h2>
+        <p style="color:#6b5a49;">Halaman Pengaturan Database hanya dapat diakses oleh <b>Kepala Sekolah</b>.</p>
+    </div>
+
+    <div id="pengaturan-main-ui" style="display:none;">
+        <div class="pengaturan-header">
+            <div>
+                <h2>⚙️ Pengaturan Database</h2>
+                <p>Backup SQL (Siap Migrasi Supabase), Restore, dan Reset Data Sekolah</p>
+                <span class="supabase-badge">⚡ Format Backup: PostgreSQL (.sql) — Kompatibel Supabase</span>
+            </div>
+            <button class="btn-backup-all" onclick="backupDatabase('all')">📦 Backup Semua (.sql)</button>
+        </div>
+
+        <div class="db-grid">
+            <!-- CARD 1: AGENDA -->
+            <div class="db-card">
+                <div class="db-card-head">
+                    <div class="db-icon">📅</div>
+                    <div>
+                        <h3>Database Agenda</h3>
+                        <p>Jadwal kegiatan sekolah, ujian, dan hari libur nasional.</p>
+                    </div>
+                </div>
+                <div class="db-actions">
+                    <button class="db-btn backup" onclick="backupDatabase('agenda')">⬇️ Backup Agenda (.sql)</button>
+                    <button class="db-btn restore" onclick="pilihFileRestore('agenda')">⬆️ Restore Agenda (.sql)</button>
+                    <button class="db-btn reset" onclick="resetDatabase('agenda', 'Agenda Sekolah')">🗑️ Reset Agenda</button>
+                </div>
+            </div>
+
+            <!-- CARD 2: ABSENSI SISWA -->
+            <div class="db-card">
+                <div class="db-card-head">
+                    <div class="db-icon">📋</div>
+                    <div>
+                        <h3>Database Absensi Siswa</h3>
+                        <p>Riwayat kehadiran harian siswa dan rekapitulasi kelas.</p>
+                    </div>
+                </div>
+                <div class="db-actions">
+                    <button class="db-btn backup" onclick="backupDatabase('absensi')">⬇️ Backup Absensi (.sql)</button>
+                    <button class="db-btn restore" onclick="pilihFileRestore('absensi')">⬆️ Restore Absensi (.sql)</button>
+                    <button class="db-btn reset" onclick="resetDatabase('absensi', 'Absensi Siswa')">🗑️ Reset Absensi</button>
+                </div>
+            </div>
+
+            <!-- CARD 3: DATA SUPERVISI -->
+            <div class="db-card">
+                <div class="db-card-head">
+                    <div class="db-icon">📂</div>
+                    <div>
+                        <h3>File & Data Supervisi</h3>
+                        <p>Rekaman data supervisi guru serta tautan file dokumen supervisi.</p>
+                    </div>
+                </div>
+                <div class="db-actions">
+                    <button class="db-btn backup" onclick="backupDatabase('supervisi')">⬇️ Backup Supervisi (.sql)</button>
+                    <button class="db-btn restore" onclick="pilihFileRestore('supervisi')">⬆️ Restore Supervisi (.sql)</button>
+                    <button class="db-btn reset" onclick="resetDatabase('supervisi', 'Data Supervisi')">🗑️ Reset Supervisi</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="pengaturan-note">
+            <b>💡 Info Migrasi Supabase & Restore:</b> File <b>.sql</b> yang dihasilkan sudah dilengkapi perintah <code>CREATE TABLE IF NOT EXISTS</code> dan <code>INSERT INTO</code> berstandar <b>PostgreSQL</b> sehingga bisa langsung dijalankan di <b>Supabase SQL Editor</b>. File <b>.sql</b> yang sama juga bisa digunakan untuk me-<b>Restore</b> kembali ke Google Sheets kapan saja.
+        </div>
+    </div>
+
+    <input type="file" id="input-restore-file" accept=".sql,text/plain,application/sql" style="display:none;" onchange="prosesFileRestore(event)">
+
+    <div class="pengaturan-loading" id="pengaturan-loading">
+        <div class="pengaturan-loading-box">
+            <div class="pengaturan-spinner"></div>
+            <div id="pengaturan-loading-text">Memproses data...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    let targetRestoreAktif = '';
+
+    function getKepsekUser() {
+        try {
+            const raw = localStorage.getItem('user_login');
+            if (!raw) return null;
+            const user = JSON.parse(raw);
+            const role = (user.role || '').toLowerCase();
+            const jabatan = (user.jabatan || '').toLowerCase();
+            if (role === 'kepsek' || jabatan.includes('kepala sekolah') || jabatan.includes('kepsek')) {
+                return user;
+            }
+            return null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function setLoading(show, text) {
+        const el = document.getElementById('pengaturan-loading');
+        const txt = document.getElementById('pengaturan-loading-text');
+        if (!el) return;
+        if (txt && text) txt.textContent = text;
+        if (show) el.classList.add('active');
+        else el.classList.remove('active');
+    }
+
+    function getTanggalHariIni() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    // =========================================================================
+    // GENERATOR SQL POSTGRESQL (SIAP SUPABASE)
+    // =========================================================================
+    function sanitizeSqlIdentifier(name, idx) {
+        let s = String(name || '')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '');
+        if (!s || /^[0-9]/.test(s)) {
+            s = 'kolom_' + (s || (idx + 1));
+        }
+        // Hindari bentrok dengan kolom primary key otomatis id_row
+        if (s === 'id_row') s = 'id_row_data';
+        return s;
+    }
+
+    function escapeSqlValue(val) {
+        if (val === null || val === undefined || val === '') {
+            return 'NULL';
+        }
+        const str = String(val).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        // Standard PostgreSQL string literal (ganti single quote menjadi double single quote)
+        return "'" + str.replace(/'/g, "''") + "'";
+    }
+
+    function buildSqlForTable(tableName, rows2D) {
+        if (!Array.isArray(rows2D) || rows2D.length === 0) {
+            return `-- Tabel public.${tableName} kosong di Google Sheets.\n\n`;
+        }
+
+        const rawHeaders = rows2D[0].map((h, i) => (h !== null && h !== undefined && String(h).trim() !== '') ? String(h).trim() : `Kolom ${i + 1}`);
+        const usedNames = {};
+        const sqlCols = rawHeaders.map((h, i) => {
+            let col = sanitizeSqlIdentifier(h, i);
+            if (usedNames[col]) {
+                usedNames[col]++;
+                col = `${col}_${usedNames[col]}`;
+            } else {
+                usedNames[col] = 1;
+            }
+            return col;
+        });
+
+        let sql = `-- =========================================================\n`;
+        sql += `-- TABEL: public.${tableName}\n`;
+        sql += `-- SHEET_HEADERS:${tableName}:${JSON.stringify(rawHeaders)}\n`;
+        sql += `-- =========================================================\n`;
+        sql += `CREATE TABLE IF NOT EXISTS public.${tableName} (\n`;
+        sql += `    id_row BIGSERIAL PRIMARY KEY,\n`;
+        sql += sqlCols.map(c => `    ${c} TEXT`).join(',\n');
+        sql += `\n);\n\n`;
+
+        // Opsional: hapus komentar baris di bawah jika ingin mengosongkan tabel Supabase sebelum insert
+        sql += `-- TRUNCATE TABLE public.${tableName} RESTART IDENTITY;\n\n`;
+
+        const colListStr = sqlCols.join(', ');
+        let insertedCount = 0;
+
+        for (let r = 1; r < rows2D.length; r++) {
+            const row = rows2D[r];
+            // Lewati baris yang benar-benar kosong seluruhnya
+            const isEmptyRow = !row || row.every(cell => cell === null || cell === undefined || String(cell).trim() === '');
+            if (isEmptyRow) continue;
+
+            const vals = [];
+            for (let c = 0; c < sqlCols.length; c++) {
+                vals.push(escapeSqlValue(c < row.length ? row[c] : ''));
+            }
+            sql += `INSERT INTO public.${tableName} (${colListStr}) VALUES (${vals.join(', ')});\n`;
+            insertedCount++;
+        }
+
+        sql += `-- Total baris data ${tableName}: ${insertedCount}\n\n`;
+        return sql;
+    }
+
+    function buildFullSqlDocument(target, dataPayload, userNama) {
+        let header = `-- =========================================================\n`;
+        header += `-- BACKUP DATABASE PORTAL PEMBELAJARAN SDIT HIDAYATUT TAUFIQ\n`;
+        header += `-- Format      : PostgreSQL (Kompatibel Supabase SQL Editor)\n`;
+        header += `-- Target      : ${target}\n`;
+        header += `-- Tanggal     : ${new Date().toISOString()}\n`;
+        header += `-- Dibackup    : ${userNama || 'Kepala Sekolah'}\n`;
+        header += `-- =========================================================\n\n`;
+        header += `BEGIN;\n\n`;
+
+        let body = '';
+        if (target === 'all') {
+            ['agenda', 'absensi', 'supervisi'].forEach(tbl => {
+                if (dataPayload && dataPayload[tbl]) {
+                    body += buildSqlForTable(tbl, dataPayload[tbl]);
+                }
+            });
+        } else {
+            body += buildSqlForTable(target, dataPayload);
+        }
+
+        return header + body + `COMMIT;\n`;
+    }
+
+    function unduhSql(sqlText, namaFile) {
+        const blob = new Blob([sqlText], { type: 'application/sql;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = namaFile;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // PARSER SQL KE ARRAY 2D (UNTUK RESTORE KE GOOGLE SHEETS)
+    // =========================================================================
+    function parseSqlValuesTuple(valuesStr) {
+        const result = [];
+        let i = 0;
+        const len = valuesStr.length;
+
+        while (i < len) {
+            while (i < len && /\s/.test(valuesStr[i])) i++;
+            if (i >= len) break;
+
+            if (valuesStr[i] === "'") {
+                i++; // lewati pembuka '
+                let val = '';
+                while (i < len) {
+                    if (valuesStr[i] === "'") {
+                        if (i + 1 < len && valuesStr[i + 1] === "'") {
+                            val += "'";
+                            i += 2;
+                        } else {
+                            i++; // lewati penutup '
+                            break;
+                        }
+                    } else {
+                        val += valuesStr[i];
+                        i++;
+                    }
+                }
+                result.push(val);
+                while (i < len && valuesStr[i] !== ',') i++;
+                if (valuesStr[i] === ',') i++;
+            } else {
+                let token = '';
+                while (i < len && valuesStr[i] !== ',') {
+                    token += valuesStr[i];
+                    i++;
+                }
+                token = token.trim();
+                if (token.toUpperCase() === 'NULL') {
+                    result.push('');
+                } else {
+                    result.push(token);
+                }
+                if (valuesStr[i] === ',') i++;
+            }
+        }
+        return result;
+    }
+
+    function parseSqlForTarget(sqlText, targetTable) {
+        // 1. Cek apakah ada metadata header asli Google Sheets
+        let sheetHeaders = null;
+        const headerMetaRegex = new RegExp(`--\\s*SHEET_HEADERS:${targetTable}:(\\[.*?\\])`, 'i');
+        const metaMatch = sqlText.match(headerMetaRegex);
+        if (metaMatch) {
+            try {
+                sheetHeaders = JSON.parse(metaMatch[1]);
+            } catch (e) {}
+        }
+
+        // 2. Ekstrak semua statement INSERT INTO untuk tabel target
+        // Mendukung: INSERT INTO public.agenda (...) VALUES (...); atau INSERT INTO agenda (...) VALUES (...);
+        const rows = [];
+        let sqlColumns = null;
+
+        // Scan karakter demi karakter agar aman terhadap titik koma/newline di dalam string
+        const insertRegex = new RegExp(
+            `INSERT\\s+INTO\\s+(?:public\\.)?"?${targetTable}"?\\s*\\(([^)]+)\\)\\s*VALUES\\s*\\(`,
+            'gi'
+        );
+
+        let match;
+        while ((match = insertRegex.exec(sqlText)) !== null) {
+            if (!sqlColumns) {
+                sqlColumns = match[1].split(',').map(c => c.trim().replace(/^"|"$/g, ''));
+            }
+            // Cari penutup ')' yang cocok di luar tanda kutip tunggal
+            let pos = insertRegex.lastIndex;
+            let inQuote = false;
+            let tupleEnd = -1;
+            while (pos < sqlText.length) {
+                const ch = sqlText[pos];
+                if (ch === "'") {
+                    if (inQuote && sqlText[pos + 1] === "'") {
+                        pos += 2;
+                        continue;
+                    }
+                    inQuote = !inQuote;
+                } else if (ch === ')' && !inQuote) {
+                    tupleEnd = pos;
+                    break;
+                }
+                pos++;
+            }
+
+            if (tupleEnd !== -1) {
+                const rawTuple = sqlText.slice(insertRegex.lastIndex, tupleEnd);
+                const parsedRow = parseSqlValuesTuple(rawTuple);
+                rows.push(parsedRow);
+                insertRegex.lastIndex = tupleEnd + 1;
+            }
+        }
+
+        const finalHeaders = sheetHeaders || sqlColumns;
+        if (!finalHeaders || finalHeaders.length === 0) {
+            return null;
+        }
+
+        // Pastikan panjang setiap baris sama dengan jumlah header
+        const normalizedRows = [finalHeaders];
+        rows.forEach(r => {
+            const fixed = [];
+            for (let c = 0; c < finalHeaders.length; c++) {
+                fixed.push(c < r.length ? r[c] : '');
+            }
+            normalizedRows.push(fixed);
+        });
+
+        return normalizedRows;
+    }
+
+    // =========================================================================
+    // AKSI BACKUP, RESTORE, RESET
+    // =========================================================================
+    window.backupDatabase = async function(target) {
+        const user = getKepsekUser();
+        if (!user) return alert('⛔ Akses ditolak! Khusus Kepala Sekolah.');
+
+        setLoading(true, `Menyusun backup SQL ${target.toUpperCase()}...`);
+        try {
+            const params = new URLSearchParams({
+                action: 'backup_db',
+                target: target,
+                token: user.token || ''
+            });
+            const res = await fetch(`${SCRIPT_URL}?${params}`);
+            const json = await res.json();
+
+            if (json.status === 'success') {
+                const sqlContent = buildFullSqlDocument(target, json.data, user.nama);
+                const namaFile = `backup_${target}_${getTanggalHariIni()}.sql`;
+                unduhSql(sqlContent, namaFile);
+                alert(`✅ Backup SQL ${target.toUpperCase()} berhasil diunduh (${namaFile}).\nSiap di-import ke Supabase atau untuk Restore.`);
+            } else {
+                alert('❌ Gagal backup: ' + (json.message || 'Pastikan Apps Script sudah diperbarui.'));
+            }
+        } catch (err) {
+            console.error(err);
+            alert('❌ Terjadi kesalahan koneksi saat backup.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    window.pilihFileRestore = function(target) {
+        const user = getKepsekUser();
+        if (!user) return alert('⛔ Akses ditolak! Khusus Kepala Sekolah.');
+        targetRestoreAktif = target;
+        const input = document.getElementById('input-restore-file');
+        if (input) {
+            input.value = '';
+            input.click();
+        }
+    };
+
+    window.prosesFileRestore = function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async function(ev) {
+            try {
+                const sqlText = ev.target.result || '';
+                const rows2D = parseSqlForTarget(sqlText, targetRestoreAktif);
+
+                if (!rows2D || rows2D.length === 0) {
+                    return alert(`❌ Tidak ditemukan data tabel "${targetRestoreAktif}" di dalam file SQL tersebut!`);
+                }
+
+                const jumlahBarisData = rows2D.length - 1;
+                const konfirmasi = confirm(
+                    `Ditemukan ${jumlahBarisData} baris data untuk "${targetRestoreAktif.toUpperCase()}" di file "${file.name}".\n\n` +
+                    `Apakah Anda yakin ingin ME-RESTORE ke database saat ini? Data lama akan ditimpa.`
+                );
+                if (!konfirmasi) return;
+
+                const user = getKepsekUser();
+                setLoading(true, `Sedang me-restore ${targetRestoreAktif.toUpperCase()} (${jumlahBarisData} baris)...`);
+
+                const res = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action: 'restore_db',
+                        target: targetRestoreAktif,
+                        token: user.token || '',
+                        data: rows2D
+                    })
+                });
+                const json = await res.json();
+
+                if (json.status === 'success') {
+                    alert(`✅ Restore database ${targetRestoreAktif.toUpperCase()} berhasil (${jumlahBarisData} baris data)!`);
+                } else {
+                    alert('❌ Gagal restore: ' + (json.message || 'Terjadi kesalahan di server.'));
+                }
+            } catch (err) {
+                console.error(err);
+                alert('❌ File SQL tidak valid atau gagal terhubung ke server.');
+            } finally {
+                setLoading(false);
+            }
+        };
+        reader.readAsText(file);
+    };
+
+    window.resetDatabase = async function(target, label) {
+        const user = getKepsekUser();
+        if (!user) return alert('⛔ Akses ditolak! Khusus Kepala Sekolah.');
+
+        const konfirmasi1 = confirm(`⚠️ PERINGATAN!\nAnda akan MENGOSONGKAN seluruh data "${label}".\nPastikan Anda sudah melakukan Backup (.sql) terlebih dahulu.\n\nLanjutkan?`);
+        if (!konfirmasi1) return;
+
+        const ketik = prompt(`Ketik RESET (huruf besar semua) untuk mengonfirmasi penghapusan database "${label}":`);
+        if (ketik !== 'RESET') {
+            return alert('Proses reset dibatalkan.');
+        }
+
+        setLoading(true, `Mengosongkan database ${label}...`);
+        try {
+            const res = await fetch(SCRIPT_URL, {
+                method: 'POST',
+                body: JSON.stringify({
+                    action: 'reset_db',
+                    target: target,
+                    token: user.token || ''
+                })
+            });
+            const json = await res.json();
+
+            if (json.status === 'success') {
+                alert(`✅ Database "${label}" berhasil di-reset (dikosongkan).`);
+            } else {
+                alert('❌ Gagal reset: ' + (json.message || 'Pastikan Apps Script sudah diperbarui.'));
+            }
+        } catch (err) {
+            console.error(err);
+            alert('❌ Terjadi kesalahan koneksi saat reset database.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Inisialisasi akses saat halaman dimuat
+    const userKepsek = getKepsekUser();
+    if (userKepsek) {
+        document.getElementById('pengaturan-main-ui').style.display = 'block';
+    } else {
+        document.getElementById('pengaturan-akses-ditolak').style.display = 'block';
+    }
+})();
+</script>

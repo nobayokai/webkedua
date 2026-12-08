@@ -86,6 +86,16 @@ function showLoginPopup(type, message) {
 }
 
 // =============================================
+// CEK APAKAH USER KEPALA SEKOLAH
+// =============================================
+function isUserKepsek(user) {
+    if (!user) return false;
+    const role = (user.role || '').toLowerCase();
+    const jabatan = (user.jabatan || '').toLowerCase();
+    return role === 'kepsek' || jabatan.includes('kepala sekolah') || jabatan.includes('kepsek');
+}
+
+// =============================================
 // UPDATE MENU LOGIN/LOGOUT
 // =============================================
 function updateMenuLogin() {
@@ -95,6 +105,7 @@ function updateMenuLogin() {
     const tabAbsensi = document.getElementById('tab-absensi'); 
     const tabAgenda = document.getElementById('tab-agenda'); 
     const tabSupervisi = document.getElementById('tab-supervisi'); 
+    const tabPengaturan = document.getElementById('tab-pengaturan');
     const tabPosting = document.getElementById('tab-posting'); 
     const tabFormulir = document.getElementById('tab-formulir'); 
     
@@ -109,12 +120,14 @@ function updateMenuLogin() {
         if (tabAgenda) tabAgenda.style.display = (user.role === 'guru' || user.role === 'kepsek') ? 'inline-block' : 'none';
         if (tabAbsensi) tabAbsensi.style.display = (user.role === 'guru' || user.role === 'kepsek') ? 'inline-block' : 'none';
         if (tabSupervisi) tabSupervisi.style.display = (user.role === 'guru' || user.role === 'kepsek') ? 'inline-block' : 'none';
+        if (tabPengaturan) tabPengaturan.style.display = isUserKepsek(user) ? 'inline-block' : 'none';
     } else {
         if(tabLogin) tabLogin.style.display  = '';
         if(tabLogout) tabLogout.style.display = 'none';
         if(tabAgenda) tabAgenda.style.display = 'none'; 
         if(tabAbsensi) tabAbsensi.style.display = 'none'; 
         if(tabSupervisi) tabSupervisi.style.display = 'none'; 
+        if(tabPengaturan) tabPengaturan.style.display = 'none';
     }
 }
 
@@ -416,7 +429,6 @@ function bukaTabCetak(judul, htmlTabel, kepsek, guru) {
         <meta charset="UTF-8">
         <title>Cetak - ${judul}</title>
         <style>
-            /* SETTING KERTAS F4 LANDSCAPE & WAJIB 1 HALAMAN */
             @page { size: 330mm 215mm landscape; margin: 0; }
             * { box-sizing: border-box; }
             body { font-family: 'Times New Roman', serif; color: black; margin: 0; padding: 0; background: #525659; display: flex; flex-direction: column; align-items: center; }
@@ -428,18 +440,15 @@ function bukaTabCetak(judul, htmlTabel, kepsek, guru) {
             .no-print button.cetak { background: #10b981; }
             .no-print button.tutup { background: #ef4444; }
             
-            /* Kontainer Kertas F4 - PERBAIKAN: flex-start agar tabel dan TTD berkumpul rapi di atas */
             .print-wrapper { width: 330mm; height: 215mm; background: white; padding: 10mm; position: relative; box-shadow: 0 5px 15px rgba(0,0,0,0.5); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; }
             
             .print-header { text-align: center; font-weight: bold; margin-bottom: 10px; font-size: 12px; line-height: 1.3; }
             
-            /* PERBAIKAN: table-layout: fixed memaksa lebar kolom sama rata sempurna */
             table { width: 100%; border-collapse: collapse; margin-bottom: 5px; font-size: 10px; table-layout: fixed; }
             th, td { border: 1px solid black; padding: 1px 0; text-align: center; height: 13px; word-wrap: break-word; overflow: hidden; }
             th { background-color: #f3f4f6; }
             td.left-align { text-align: left; padding-left: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
             
-            /* Agar CSS Background Tabel Tercetak di Browser Chrome/Safari */
             .bg-red { background-color: #fca5a5 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;}
             .bg-gray { background-color: #e5e7eb !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;}
             .bg-libur { background-color: #ef4444 !important; padding: 0 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;}
@@ -461,17 +470,14 @@ function bukaTabCetak(judul, htmlTabel, kepsek, guru) {
                 margin: 0 auto;
             }
 
-            /* PERBAIKAN: Margin top statis 30px agar jarak dengan tabel proporsional */
             .ttd-area { display: flex; justify-content: space-between; margin-top: 30px; padding: 0 50px; font-size: 12px; position: relative;}
             
-            /* TTD Draggable */
             .drag-ttd-item { position: absolute; cursor: grab; z-index: 50; padding: 2px; border: 2px dashed #3b82f6; display: flex; align-items: center; justify-content: center;}
             .drag-ttd-item img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
             .drag-ttd-item:active { cursor: grabbing; border-color: #ef4444; }
             .btn-delete-ttd { position: absolute; top: -10px; right: -10px; background: #ef4444; color: white; border-radius: 50%; width: 22px; height: 22px; text-align: center; line-height: 22px; cursor: pointer; font-size: 11px; font-weight:bold; z-index:52;}
             .btn-resize-ttd { position: absolute; bottom: -8px; right: -8px; width: 18px; height: 18px; background: #3b82f6; border: 2px solid white; border-radius: 50%; cursor: nwse-resize; z-index:52;}
 
-            /* Mode Print Beneran */
             @media print {
                 body { background: white; margin: 0; }
                 .no-print { display: none !important; }
@@ -601,7 +607,6 @@ window.generateRekapWali = function() {
         }
     });
 
-    // PERBAIKAN: Menambahkan <colgroup> untuk memaksa pengaturan grid yang akurat
     var colsHtml = `
         <colgroup>
             <col style="width: 3%;">
@@ -723,7 +728,6 @@ window.generateRekapStudi = function() {
         }
         for(let w = 0; w < 5; w++) {
             if(w < datesInMonthForDay.length) {
-                // PERBAIKAN: Header kolom kini memakai TANGGAL AKTIF yang sebenarnya (bukan sekadar "Minggu ke-")
                 weeksColsHtml += `<th>${datesInMonthForDay[w]}</th>`;
                 mapKolomStudi.push({ bln: b, tgl: datesInMonthForDay[w], isLibur: mapLiburStudi[b + "-" + datesInMonthForDay[w]], valid: true });
             } else {
@@ -733,7 +737,6 @@ window.generateRekapStudi = function() {
         }
     }
 
-    // PERBAIKAN: Menambahkan <colgroup> untuk memaksa pengaturan grid yang akurat (+3 kolom untuk total S/I/A)
     var totalDynamicCols = arrayRangeBulan.length * 5;
     var colsHtml = `
         <colgroup>
@@ -806,7 +809,6 @@ window.generateRekapStudi = function() {
                     if(absenSiswa) {
                         var st = (absenSiswa.status||"").toUpperCase();
                         mark = getWarnaAbsen(st);
-                        // PERBAIKAN: Akumulasi total Sakit/Izin/Alpa per siswa
                         if(st === 'SAKIT') totS++; else if(st === 'IZIN') totI++; else if(st.includes('ALP') || st.includes('ALF')) totA++;
                     }
                     tr += `<td>${mark}</td>`;
@@ -816,7 +818,6 @@ window.generateRekapStudi = function() {
             }
         });
         
-        // PERBAIKAN: Kolom agregat total S/I/A di sisi kanan tabel
         tr += `<td>${totS||''}</td><td>${totI||''}</td><td>${totA||''}</td>`;
         tr += `</tr>`;
         htmlTabel += tr;
