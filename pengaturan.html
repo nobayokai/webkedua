@@ -41,6 +41,27 @@
         background: #065f46;
         transform: translateY(-1px);
     }
+    .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .btn-restore-all {
+        background: #2563eb;
+        color: white;
+        border: none;
+        padding: 10px 18px;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+        transition: all 0.2s;
+    }
+    .btn-restore-all:hover {
+        background: #1d4ed8;
+        transform: translateY(-1px);
+    }
     .db-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -175,7 +196,10 @@
                 <p>Backup SQL (Siap Migrasi Supabase), Restore, dan Reset Data Sekolah</p>
                 <span class="supabase-badge">⚡ Format Backup: PostgreSQL (.sql) — Kompatibel Supabase</span>
             </div>
-            <button class="btn-backup-all" onclick="backupDatabase('all')">📦 Backup Semua (.sql)</button>
+            <div class="header-actions">
+                <button class="btn-backup-all" onclick="backupDatabase('all')">📦 Backup Semua (.sql)</button>
+                <button class="btn-restore-all" onclick="pilihFileRestore('all')">♻️ Restore Semua (.sql)</button>
+            </div>
         </div>
 
         <div class="db-grid">
@@ -229,7 +253,7 @@
         </div>
 
         <div class="pengaturan-note">
-            <b>💡 Info Migrasi Supabase & Restore:</b> File <b>.sql</b> yang dihasilkan sudah dilengkapi perintah <code>CREATE TABLE IF NOT EXISTS</code> dan <code>INSERT INTO</code> berstandar <b>PostgreSQL</b> sehingga bisa langsung dijalankan di <b>Supabase SQL Editor</b>. File <b>.sql</b> yang sama juga bisa digunakan untuk me-<b>Restore</b> kembali ke Google Sheets kapan saja.
+            <b>💡 Info Migrasi Supabase & Restore:</b> File <b>.sql</b> yang dihasilkan sudah dilengkapi perintah <code>CREATE TABLE IF NOT EXISTS</code> dan <code>INSERT INTO</code> berstandar <b>PostgreSQL</b> sehingga bisa langsung dijalankan di <b>Supabase SQL Editor</b>. File <b>.sql</b> yang sama (baik per tabel maupun <code>backup_all_*.sql</code>) bisa langsung digunakan untuk me-<b>Restore</b> ke <b>Supabase</b> kapan saja melalui tombol Restore di atas.
         </div>
     </div>
 
@@ -580,6 +604,47 @@
         }
     };
 
+    // Helper: Kosongkan tabel tanpa bergantung pada kolom id_row
+    async function kosongkanTabelSupabase(tableName) {
+        const cfg = MAP_KOLOM_SUPABASE[tableName];
+        const firstCol = cfg.cols[0]; // Contoh: 'timestamp'
+
+        const { error: delErr1 } = await window.sbClient
+            .from(tableName)
+            .delete()
+            .not(firstCol, 'is', null);
+        if (delErr1) throw delErr1;
+
+        const { error: delErr2 } = await window.sbClient
+            .from(tableName)
+            .delete()
+            .is(firstCol, null);
+        if (delErr2) throw delErr2;
+    }
+
+    // Helper: Restore satu tabel dari array 2D (batch per 200 baris)
+    async function restoreSatuTabel(tableName, rows2D) {
+        const cfg = MAP_KOLOM_SUPABASE[tableName];
+        await kosongkanTabelSupabase(tableName);
+
+        const records = rows2D.slice(1).map(r => {
+            const obj = {};
+            cfg.cols.forEach((col, idx) => {
+                obj[col] = r[idx] !== undefined ? String(r[idx]) : '';
+            });
+            return obj;
+        });
+
+        const BATCH_SIZE = 200;
+        for (let i = 0; i < records.length; i += BATCH_SIZE) {
+            const { error: insErr } = await window.sbClient
+                .from(tableName)
+                .insert(records.slice(i, i + BATCH_SIZE));
+            if (insErr) throw insErr;
+        }
+        return records.length;
+    }
+
     window.prosesFileRestore = function(e) {
         const file = e.target.files[0];
         if (!file) return;
@@ -588,6 +653,42 @@
         reader.onload = async function(ev) {
             try {
                 const sqlText = ev.target.result || '';
+
+                // MODE 1: RESTORE SEMUA TABEL SEKALIGUS
+                if (targetRestoreAktif === 'all') {
+                    const daftarTabel = Object.keys(MAP_KOLOM_SUPABASE);
+                    const ditemukan = [];
+
+                    daftarTabel.forEach(tbl => {
+                        const rows2D = parseSqlForTarget(sqlText, tbl);
+                        if (rows2D && rows2D.length > 1) {
+                            ditemukan.push({ tabel: tbl, rows2D, jumlah: rows2D.length - 1 });
+                        }
+                    });
+
+                    if (ditemukan.length === 0) {
+                        return alert('❌ Tidak ditemukan data tabel (agenda/absensi/supervisi) di dalam file SQL tersebut!');
+                    }
+
+                    const ringkasan = ditemukan.map(d => `- ${d.tabel.toUpperCase()}: ${d.jumlah} baris`).join('\n');
+                    const konfirmasi = confirm(
+                        `Ditemukan ${ditemukan.length} tabel di file "${file.name}":\n${ringkasan}\n\n` +
+                        `Apakah Anda yakin ingin ME-RESTORE SEMUA tabel tersebut ke Supabase? Data lama akan ditimpa.`
+                    );
+                    if (!konfirmasi) return;
+
+                    const laporanHasil = [];
+                    for (const item of ditemukan) {
+                        setLoading(true, `Me-restore ${item.tabel.toUpperCase()} (${item.jumlah} baris)...`);
+                        const total = await restoreSatuTabel(item.tabel, item.rows2D);
+                        laporanHasil.push(`✅ ${item.tabel.toUpperCase()}: ${total} baris`);
+                    }
+
+                    alert(`🎉 Restore SELURUH database berhasil!\n\n${laporanHasil.join('\n')}`);
+                    return;
+                }
+
+                // MODE 2: RESTORE SATU TABEL
                 const rows2D = parseSqlForTarget(sqlText, targetRestoreAktif);
 
                 if (!rows2D || rows2D.length <= 1) {
@@ -596,29 +697,13 @@
 
                 const jumlahBarisData = rows2D.length - 1;
                 const konfirmasi = confirm(
-                    `Ditemukan ${jumlahBarisData} baris data untuk "${targetRestoreAktif.toUpperCase()}" di file "${file.name}".
-
-` +
+                    `Ditemukan ${jumlahBarisData} baris data untuk "${targetRestoreAktif.toUpperCase()}" di file "${file.name}".\n\n` +
                     `Apakah Anda yakin ingin ME-RESTORE ke Supabase saat ini? Data lama di tabel ini akan ditimpa.`
                 );
                 if (!konfirmasi) return;
 
                 setLoading(true, `Sedang me-restore ${targetRestoreAktif.toUpperCase()} (${jumlahBarisData} baris)...`);
-                const cfg = MAP_KOLOM_SUPABASE[targetRestoreAktif];
-
-                const { error: delErr } = await window.sbClient.from(targetRestoreAktif).delete().neq('id_row', 0);
-                if (delErr) throw delErr;
-
-                const records = rows2D.slice(1).map(r => {
-                    const obj = {};
-                    cfg.cols.forEach((col, idx) => { obj[col] = r[idx] !== undefined ? String(r[idx]) : ''; });
-                    return obj;
-                });
-
-                for (let i = 0; i < records.length; i += 500) {
-                    const { error: insErr } = await window.sbClient.from(targetRestoreAktif).insert(records.slice(i, i + 500));
-                    if (insErr) throw insErr;
-                }
+                await restoreSatuTabel(targetRestoreAktif, rows2D);
 
                 alert(`✅ Restore database ${targetRestoreAktif.toUpperCase()} berhasil (${jumlahBarisData} baris data)!`);
             } catch (err) {
@@ -635,11 +720,7 @@
         const user = getKepsekUser();
         if (!user) return alert('⛔ Akses ditolak! Khusus Kepala Sekolah.');
 
-        const konfirmasi1 = confirm(`⚠️ PERINGATAN!
-Anda akan MENGOSONGKAN seluruh data "${label}".
-Pastikan Anda sudah melakukan Backup (.sql) terlebih dahulu.
-
-Lanjutkan?`);
+        const konfirmasi1 = confirm(`⚠️ PERINGATAN!\nAnda akan MENGOSONGKAN seluruh data "${label}".\nPastikan Anda sudah melakukan Backup (.sql) terlebih dahulu.\n\nLanjutkan?`);
         if (!konfirmasi1) return;
 
         const ketik = prompt(`Ketik RESET (huruf besar semua) untuk mengonfirmasi penghapusan database "${label}":`);
@@ -649,8 +730,7 @@ Lanjutkan?`);
 
         setLoading(true, `Mengosongkan database ${label}...`);
         try {
-            const { error } = await window.sbClient.from(target).delete().neq('id_row', 0);
-            if (error) throw error;
+            await kosongkanTabelSupabase(target);
             alert(`✅ Database "${label}" berhasil di-reset (dikosongkan).`);
         } catch (err) {
             console.error(err);
