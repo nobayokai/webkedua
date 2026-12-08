@@ -121,6 +121,13 @@ function isUserKepsek(user) {
     return role === 'kepsek' || jabatan.includes('kepala sekolah') || jabatan.includes('kepsek');
 }
 
+function isUserGuruAtauKepsek(user) {
+    if (!user) return false;
+    const role = (user.role || '').toLowerCase();
+    const jabatan = (user.jabatan || '').toLowerCase();
+    return role === 'guru' || role === 'kepsek' || isUserKepsek(user) || jabatan.includes('guru');
+}
+
 // =============================================
 // UPDATE MENU LOGIN/LOGOUT
 // =============================================
@@ -167,6 +174,17 @@ function handleLogout() {
 // LOAD PAGE (DENGAN ANTI-CACHE)
 // =============================================
 async function loadPage(namaFile, elemenTab) {
+    // Alihkan Beranda ke kumpulan widget khusus jika login sebagai Guru / Kepala Sekolah
+    if (namaFile === 'beranda-konten.html') {
+        try {
+            const rawUser = localStorage.getItem('user_login');
+            const user = rawUser ? JSON.parse(rawUser) : null;
+            if (isUserGuruAtauKepsek(user)) {
+                namaFile = 'beranda-guru.html';
+            }
+        } catch (e) {}
+    }
+
     document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
     if (elemenTab) elemenTab.classList.add('active');
     const areaKonten = document.getElementById('area-konten');

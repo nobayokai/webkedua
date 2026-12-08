@@ -1,0 +1,215 @@
+<style>
+    .bg-wrap {
+        width: 100%;
+        box-sizing: border-box;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .bg-header {
+        border-bottom: 2px solid #d3c5ab;
+        padding-bottom: 14px;
+        margin-bottom: 22px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+    }
+    .bg-header h2 {
+        margin: 0;
+        font-family: 'Georgia', serif;
+        color: #5c4633;
+        font-size: 24px;
+    }
+    .bg-header p {
+        margin: 4px 0 0 0;
+        font-size: 13px;
+        color: #7c6753;
+    }
+    .bg-role-badge {
+        display: inline-block;
+        background: #ecfdf5;
+        color: #065f46;
+        border: 1px solid #a7f3d0;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+    .bg-widget-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 18px;
+    }
+    .bg-widget-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background: #f8f1e3;
+        border: 1.5px solid #d3c5ab;
+        border-radius: 16px;
+        padding: 20px;
+        text-decoration: none;
+        color: inherit;
+        box-shadow: 0 4px 14px rgba(92, 70, 51, 0.08);
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        position: relative;
+        overflow: hidden;
+    }
+    .bg-widget-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 24px rgba(92, 70, 51, 0.16);
+        border-color: #8c7355;
+    }
+    .bg-widget-top {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 12px;
+    }
+    .bg-widget-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 26px;
+        flex-shrink: 0;
+    }
+    .icon-erapor { background: #dbeafe; }
+    .icon-dapodik { background: #fef3c7; }
+    .icon-raporsekolah { background: #d1fae5; }
+
+    .bg-widget-card h3 {
+        margin: 0;
+        font-family: 'Georgia', serif;
+        font-size: 18px;
+        color: #5c4633;
+    }
+    .bg-widget-url {
+        font-size: 11.5px;
+        color: #8c7355;
+        margin-top: 2px;
+        word-break: break-all;
+    }
+    .bg-widget-desc {
+        margin: 0 0 16px 0;
+        font-size: 13px;
+        color: #6b5a49;
+        line-height: 1.5;
+    }
+    .bg-widget-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        width: 100%;
+        padding: 10px 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #ffffff;
+        box-sizing: border-box;
+        transition: opacity 0.2s ease;
+    }
+    .cta-erapor { background: #2563eb; }
+    .cta-dapodik { background: #d97706; }
+    .cta-raporsekolah { background: #059669; }
+    .bg-widget-card:hover .bg-widget-cta { opacity: 0.92; }
+</style>
+
+<div class="bg-wrap" id="panel-beranda-guru">
+    <div id="bg-akses-ditolak" style="display:none; text-align:center; padding: 40px 20px;">
+        <h3 style="color:#dc2626; font-family:'Georgia', serif;">⛔ Akses Khusus Guru & Kepala Sekolah</h3>
+        <p style="color:#6b5a49; font-size:13px;">Silakan login menggunakan akun Guru atau Kepala Sekolah untuk mengakses dashboard ini.</p>
+    </div>
+
+    <div id="bg-main-ui" style="display:none;">
+        <div class="bg-header">
+            <div>
+                <h2>🏫 Beranda Guru</h2>
+                <p id="bg-sapaan">Selamat datang kembali di Portal Pembelajaran.</p>
+            </div>
+            <span class="bg-role-badge" id="bg-badge-role">👨‍🏫 Guru</span>
+        </div>
+
+        <div class="bg-widget-grid">
+            <!-- WIDGET 1: RAPOR DINAS -->
+            <a class="bg-widget-card" href="https://erapor.aplikasinova.my.id" target="_blank" rel="noopener noreferrer">
+                <div>
+                    <div class="bg-widget-top">
+                        <div class="bg-widget-icon icon-erapor">📘</div>
+                        <div>
+                            <h3>Rapor Dinas</h3>
+                            <div class="bg-widget-url">erapor.aplikasinova.my.id</div>
+                        </div>
+                    </div>
+                    <p class="bg-widget-desc">Akses aplikasi e-Rapor Dinas untuk pengisian nilai, capaian pembelajaran, dan cetak rapor resmi.</p>
+                </div>
+                <span class="bg-widget-cta cta-erapor">Buka Rapor Dinas ↗</span>
+            </a>
+
+            <!-- WIDGET 2: DATA DAPODIK -->
+            <a class="bg-widget-card" href="https://dapodik.aplikasinova.my.id" target="_blank" rel="noopener noreferrer">
+                <div>
+                    <div class="bg-widget-top">
+                        <div class="bg-widget-icon icon-dapodik">🗂️</div>
+                        <div>
+                            <h3>Data Dapodik</h3>
+                            <div class="bg-widget-url">dapodik.aplikasinova.my.id</div>
+                        </div>
+                    </div>
+                    <p class="bg-widget-desc">Kelola dan pantau sinkronisasi Data Pokok Pendidikan (GTK, peserta didik, rombel, dan sarpras).</p>
+                </div>
+                <span class="bg-widget-cta cta-dapodik">Buka Data Dapodik ↗</span>
+            </a>
+
+            <!-- WIDGET 3: RAPOR SEKOLAH -->
+            <a class="bg-widget-card" href="https://aplikasinova.my.id/raporsekolah" target="_blank" rel="noopener noreferrer">
+                <div>
+                    <div class="bg-widget-top">
+                        <div class="bg-widget-icon icon-raporsekolah">🎓</div>
+                        <div>
+                            <h3>Rapor Sekolah</h3>
+                            <div class="bg-widget-url">aplikasinova.my.id/raporsekolah</div>
+                        </div>
+                    </div>
+                    <p class="bg-widget-desc">Akses sistem Rapor Sekolah internal untuk penilaian harian, tahfidz/mulok, dan laporan perkembangan siswa.</p>
+                </div>
+                <span class="bg-widget-cta cta-raporsekolah">Buka Rapor Sekolah ↗</span>
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    function getGuruAtauKepsek() {
+        try {
+            const raw = localStorage.getItem('user_login');
+            if (!raw) return null;
+            const user = JSON.parse(raw);
+            const role = (user.role || '').toLowerCase();
+            const jabatan = (user.jabatan || '').toLowerCase();
+            if (role === 'guru' || role === 'kepsek' || jabatan.includes('kepala sekolah') || jabatan.includes('kepsek') || jabatan.includes('guru')) {
+                return user;
+            }
+            return null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    const user = getGuruAtauKepsek();
+    if (user) {
+        const isKepsek = (user.role || '').toLowerCase() === 'kepsek' ||
+                         (user.jabatan || '').toLowerCase().includes('kepala sekolah') ||
+                         (user.jabatan || '').toLowerCase().includes('kepsek');
+        document.getElementById('bg-sapaan').textContent = `Selamat datang, ${user.nama || 'Bapak/Ibu Guru'}. Pilih layanan aplikasi di bawah ini:`;
+        document.getElementById('bg-badge-role').textContent = isKepsek ? '👑 Kepala Sekolah' : '👨‍🏫 Guru';
+        document.getElementById('bg-main-ui').style.display = 'block';
+    } else {
+        document.getElementById('bg-akses-ditolak').style.display = 'block';
+    }
+})();
+</script>
