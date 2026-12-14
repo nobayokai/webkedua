@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rekap Penilaian Per Tujuan Pembelajaran (TP)</title>
+    <style>
+        :root {
+            --header-bg: #f0f0f0;
+            --header-color: #000000;
+            --body-color: #000000;
+            --col-bg: #ffffff;
+            --bg-below-kkm: #ffcdd2;
+            --text-below-kkm: #b71c1c;
+            --bg-tuntas: #e8f5e9;
+            --primary: #007bff;
+            --success: #28a745;
+            --danger: #dc3545;
+            --secondary: #6c757d;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-size: 12px;
+            margin: 20px;
+            color: var(--body-color);
+            background: #ffffff;
+        }
+
+        /* SETUP PANEL */
+        .setup-panel {
+            background: #f4f4f4;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #ddd;
+        }
+        .setup-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .setup-header h3 { margin: 0; font-size: 16px; }
+        .form-group {
+            margin-bottom: 10px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .form-group label {
+            font-weight: bold;
+            min-width: 135px;
+        }
+        input[type="text"], input[type="number"], select {
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 12px;
+            background: #fff;
+        }
+        button, .btn-link {
+            padding: 8px 14px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
+            transition: 0.2s;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        button:hover, .btn-link:hover { opacity: 0.9; }
+        .btn-success { background: var(--success); }
+        .btn-print { background: var(--secondary); }
+        .btn-danger { background: var(--danger); }
+        .btn-outline {
+            background: #fff;
+            color: #333;
+            border: 1px solid #bbb;
+        }
+        .btn-sm {
+            padding: 3px 6px;
+            font-size: 10px;
+            border-radius: 3px;
+        }
+
+        /* HEADER CETAK */
+        .header-info { width: 100%; margin-bottom: 12px; border-collapse: collapse; }
+        .header-info td { padding: 3px 4px; font-weight: bold; font-size: 13px; }
+        .title {
+            text-align: center;
+            font-size: 16px;
+            font-weight: bold;
+            margin: 14px 0;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        /* TABEL REKAP */
+        .table-wrapper {
+            max-height: 68vh;
+            overflow: auto;
+            border: 1px solid black;
+            margin-bottom: 20px;
+        }
+        table.data-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 11px;
+        }
+        table.data-table th, table.data-table td {
+            border-right: 1px solid black;
+            border-bottom: 1px solid black;
+            padding: 6px 5px;
+            text-align: center;
+            vertical-align: middle;
+            background-color: var(--col-bg);
+        }
+        table.data-table thead th {
+            background-color: var(--header-bg);
+            font-weight: bold;
+            position: sticky;
+            top: 0;
+            z-index: 3;
+        }
+        table.data-table thead tr:first-child th {
+            border-top: 1px solid black;
+        }
+        table.data-table thead tr.tp-desc-row th {
+            top: 32px;
+            z-index: 2;
+            font-weight: normal;
+            font-size: 10px;
+            background-color: #f9f9f9;
+            min-width: 110px;
+            max-width: 165px;
+            white-space: normal;
+            line-height: 1.3;
+        }
+        table.data-table th:first-child, table.data-table td:first-child {
+            border-left: 1px solid black;
+        }
+        table.data-table .col-no {
+            width: 35px;
+            min-width: 35px;
+        }
+        table.data-table .col-nama {
+            text-align: left;
+            white-space: nowrap;
+            min-width: 220px;
+            padding-left: 8px;
+        }
+        table.data-table .col-rata {
+            font-weight: bold;
+            background-color: #f4f7fb;
+            min-width: 75px;
+        }
+        table.data-table tfoot td {
+            background-color: #f0f0f0;
+            font-weight: bold;
+        }
+
+        .tp-header-tools {
+            display: inline-flex;
+            gap: 4px;
+            margin-left: 5px;
+            vertical-align: middle;
+        }
+        .tp-tool-btn {
+            background: transparent;
+            border: none;
+            padding: 1px 3px;
+            cursor: pointer;
+            font-size: 11px;
+            color: #333;
+        }
+        .tp-tool-btn:hover { background: rgba(0,0,0,0.08); border-radius: 3px; }
+        .tp-meta-badge {
+            display: block;
+            margin-top: 3px;
+            font-size: 9px;
+            color: #555;
+            font-style: italic;
+        }
+
+        /* WARNA DI BAWAH KKM */
+        .below-kkm {
+            background-color: var(--bg-below-kkm) !important;
+            color: var(--text-below-kkm) !important;
+            font-weight: bold;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        /* FOOTER STATISTIK & TTD */
+        .footer-area {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            font-size: 13px;
+            margin-top: 20px;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .stats-box {
+            border: 1px solid #000;
+            padding: 14px 16px;
+            border-radius: 5px;
+            min-width: 320px;
+            background: #fff;
+        }
+        .stats-box div { margin-bottom: 6px; }
+        .signature-area {
+            width: 260px;
+            text-align: center;
+            margin-right: 20px;
+            font-size: 13px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+        }
+        .signature-area .date { margin-bottom: 5px; }
+        .signature-area .role { margin-bottom: 70px; }
+        .signature-area .name { font-weight: bold; text-decoration: underline; }
+
+        /* POPUP MODAL iOS STYLE */
+        .ios-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.45);
+            backdrop-filter: blur(4px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+            padding: 16px;
+        }
+        .ios-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .ios-modal {
+            background: rgba(255,255,255,0.97);
+            backdrop-filter: blur(20px);
+            border-radius: 14px;
+            width: 100%;
+            max-width: 480px;
+            box-shadow: 0 8px 28px rgba(0,0,0,0.25);
+            transform: scale(0.92);
+            transition: transform 0.25s ease;
+            overflow: hidden;
+        }
+        .ios-overlay.active .ios-modal { transform: scale(1); }
+        .ios-title {
+            font-weight: 700;
+            font-size: 16px;
+            padding: 16px 20px 6px;
+            margin: 0;
+            text-align: center;
+        }
+        .ios-body {
+            padding: 10px 20px 16px;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        .modal-field {
+            margin-bottom: 12px;
+        }
+        .modal-field label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 4px;
+            font-size: 12px;
+            color: #222;
+        }
+        .modal-field input, .modal-field select, .modal-field textarea {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 13px;
+            font-family: inherit;
+        }
+        .modal-hint {
+            font-size: 11px;
+            color: #666;
+            margin-top: 3px;
+        }
+        .exam-info-box {
+            background: #eef6ff;
+            border: 1px solid #b6d4fe;
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 11px;
+            color: #084298;
+            margin-bottom: 12px;
+        }
+        .soal-preview-box {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 10px;
+            margin-top: 8px;
+        }
+        .soal-preview-title {
+            font-weight: bold;
+            font-size: 11px;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .soal-chip-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+            gap: 6px;
+        }
+        .soal-chip {
+            background: #fff;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            padding: 5px 6px;
+            font-size: 11px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 4px;
+        }
+        .soal-chip input {
+            width: 44px;
+            padding: 2px 4px;
+            text-align: center;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .soal-chip.invalid {
+            border-color: #dc3545;
+            background: #fff5f5;
+            color: #b71c1c;
+        }
+        .ios-actions {
+            display: flex;
+            border-top: 1px solid rgba(60,60,67,0.22);
+        }
+        .ios-btn {
+            flex: 1;
+            padding: 12px;
+            font-size: 15px;
+            color: #007aff;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            justify-content: center;
+        }
+        .ios-btn:hover { background: rgba(0,0,0,0.04); }
+        .ios-btn.bold { font-weight: 700; }
+        .ios-btn:first-child { border-right: 1px solid rgba(60,60,67,0.22); }
+
+        .status-msg {
+            font-weight: bold;
+            margin: 6px 0 0;
+            font-size: 12px;
+            color: #d9534f;
+        }
+        .status-msg.ok { color: #28a745; }
+
+        .empty-tp-hint {
+            padding: 12px;
+            background: #fff8e1;
+            border: 1px solid #ffe082;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            font-size: 12px;
+            color: #795548;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { margin: 0; }
+            .table-wrapper { max-height: none; overflow: visible; border: none; }
+            table.data-table thead th,
+            table.data-table thead tr.tp-desc-row th { position: static; }
+            .below-kkm {
+                background-color: #ffcdd2 !important;
+                color: #b71c1c !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            @page { size: landscape; margin: 10mm; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="setup-panel no-print">
+        <div class="setup-header">
+            <h3>Rekap Pembagian TP (Tujuan Pembelajaran) Per Soal</h3>
+            <a href="inputnilaisumatif.html" class="btn-link btn-outline">← Kembali ke Input Nilai Sumatif</a>
+        </div>
+
+        <div class="form-group">
+            <label>Sekolah & Mapel:</label>
+            <input type="text" id="sekolah" value="SDIT Hidayatut Taufiq" placeholder="Nama Sekolah" style="width: 210px;" oninput="syncHeaderLabels()">
+            <input type="text" id="mapel" list="list_mapel" style="width: 240px;" placeholder="Pilih / Ketik Mapel..." onchange="onFilterChanged()">
+            <datalist id="list_mapel"></datalist>
+        </div>
+
+        <div class="form-group">
+            <label>Kelas, Tahun & KKM:</label>
+            <select id="kelas" style="width: 110px;" onchange="muatSiswaKelas()">
+                <option value="">-- Kelas --</option>
+            </select>
+            <input type="text" id="tahun" list="list_tahun" style="width: 120px;" placeholder="Tahun Ajaran..." onchange="onFilterChanged()">
+            <datalist id="list_tahun"></datalist>
+
+            <label style="min-width: auto; margin-left: 10px;">KKM Kelas:</label>
+            <input type="number" id="kkm" value="75" min="0" max="100" step="1" style="width: 75px; font-weight: bold;" oninput="onKkmChanged()">
+            <span style="font-size: 11px; color: #555;">(Nilai di bawah KKM otomatis berwarna merah)</span>
+        </div>
+
+        <div class="form-group">
+            <label>Penandatangan (Ttd):</label>
+            <input type="text" id="input_jabatan" value="Guru Kelas" placeholder="Jabatan" style="width: 150px;" oninput="syncHeaderLabels()">
+            <input type="text" id="input_nama_guru" style="width: 230px;" placeholder="Nama Lengkap & Gelar" oninput="syncHeaderLabels()">
+            <input type="text" id="input_nip" style="width: 180px;" placeholder="NIP/NUPTK (Opsional)" oninput="syncHeaderLabels()">
+        </div>
+
+        <div class="form-group" style="margin-top: 14px;">
+            <button onclick="muatSiswaKelas()">1. Muat Siswa Kelas</button>
+            <button class="btn-success" onclick="bukaModalTambahTP()">+ Tambah TP</button>
+            <button class="btn-print" onclick="window.print()">Cetak (Print)</button>
+            <button class="btn-outline" onclick="exportCSV()">Download CSV</button>
+            <button class="btn-danger" onclick="resetSemuaTP()" style="margin-left: auto;">Reset TP Kelas Ini</button>
+        </div>
+        <p class="status-msg" id="statusMsg"></p>
+    </div>
+
+    <!-- AREA CETAK / REKAP -->
+    <div id="printArea" style="display: none;">
+        <table class="header-info">
+            <tr>
+                <td width="130">Nama Sekolah</td><td width="10">:</td><td id="lbl_sekolah">SDIT Hidayatut Taufiq</td>
+                <td width="110">Kelas</td><td width="10">:</td><td id="lbl_kelas">-</td>
+            </tr>
+            <tr>
+                <td>Mata Pelajaran</td><td>:</td><td id="lbl_mapel">-</td>
+                <td>Tahun Ajaran</td><td>:</td><td id="lbl_tahun">-</td>
+            </tr>
+            <tr>
+                <td>KKM</td><td>:</td><td id="lbl_kkm">75</td>
+                <td>Jumlah TP</td><td>:</td><td id="lbl_jml_tp">0</td>
+            </tr>
+        </table>
+
+        <div class="title">REKAP PENILAIAN PER TUJUAN PEMBELAJARAN (TP)</div>
+
+        <div id="emptyTpHint" class="empty-tp-hint no-print" style="display: none;">
+            Belum ada TP yang ditambahkan. Klik tombol <strong>+ Tambah TP</strong> di atas untuk menambahkan kolom TP 1, TP 2, dan seterusnya.
+        </div>
+
+        <div class="table-wrapper">
+            <div id="tableContainer"></div>
+        </div>
+
+        <div class="footer-area">
+            <div class="stats-box">
+                <div style="font-weight:bold; margin-bottom:10px; text-decoration:underline;">Statistik Nilai Kelas:</div>
+                <div><strong>Rata-rata Kelas:</strong> <span id="stat_rata">0</span></div>
+                <div><strong>Nilai Tertinggi:</strong> <span id="stat_tinggi">0</span> <span id="stat_nama_tinggi" style="font-style:italic;">(-)</span></div>
+                <div><strong>Nilai Terendah:</strong> <span id="stat_rendah">0</span> <span id="stat_nama_rendah" style="font-style:italic;">(-)</span></div>
+                <div><strong>Tuntas (&ge; KKM <span id="stat_kkm_val">75</span>):</strong> <span id="stat_tuntas">0</span> siswa (<span id="stat_persen_tuntas">0%</span>)</div>
+                <div><strong>Belum Tuntas (&lt; KKM):</strong> <span id="stat_belum">0</span> siswa</div>
+            </div>
+
+            <div class="signature-area">
+                <div class="date" id="lbl_tanggal">Bekasi, ......................... 202...</div>
+                <div class="role" id="lbl_jabatan">Guru Kelas</div>
+                <div class="name" id="lbl_nama_guru">( .................................................... )</div>
+                <div class="nip" id="lbl_nip">NIP/NUPTK: ..............................</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- POPUP TAMBAH / EDIT TP -->
+    <div class="ios-overlay" id="tpModalOverlay">
+        <div class="ios-modal">
+            <h3 class="ios-title" id="tpModalTitle">Tambah TP Baru</h3>
+            <div class="ios-body">
+                <div class="modal-field">
+                    <label for="tp_nama">Nama TP:</label>
+                    <input type="text" id="tp_nama" placeholder="Contoh: Memahami ide pokok paragraf">
+                </div>
+
+                <div class="modal-field">
+                    <label for="tp_jenis_ujian">Jenis Ujian (dari Input Nilai Sumatif):</label>
+                    <select id="tp_jenis_ujian" onchange="onExamSelectedInModal()">
+                        <option value="">-- Pilih Jenis Ujian --</option>
+                    </select>
+                    <div class="modal-hint">Diambil otomatis dari riwayat ujian yang tersimpan di halaman Input Nilai Sumatif.</div>
+                </div>
+
+                <div id="examInfoBox" class="exam-info-box" style="display: none;"></div>
+
+                <div class="modal-field">
+                    <label for="tp_nomor_soal">Nomor Soal sesuai TP:</label>
+                    <input type="text" id="tp_nomor_soal" placeholder="Contoh: 1, 11, 17, 18, 26 atau 1-5, 11" oninput="updateSoalPreview()">
+                    <div class="modal-hint">Pisahkan dengan koma (misal: <code>1,11,17,18,26</code>) atau rentang (misal: <code>1-5,11</code>).</div>
+                </div>
+
+                <div id="soalPreviewBox" class="soal-preview-box" style="display: none;">
+                    <div class="soal-preview-title">
+                        <span>Rincian &amp; Skor Maksimal Soal:</span>
+                        <span id="previewTotalMax" style="color: #0056b3;">Maks: 0</span>
+                    </div>
+                    <div id="soalChipGrid" class="soal-chip-grid"></div>
+                    <div class="modal-hint" style="margin-top: 6px;">
+                        PG otomatis maks 1, PGK mengikuti bobot kunci, Isian &amp; Esai otomatis mendeteksi nilai tertinggi kelas (bisa diubah manual di kotak atas).
+                    </div>
+                </div>
+            </div>
+            <div class="ios-actions">
+                <button class="ios-btn" onclick="tutupModalTP()">Batal</button>
+                <button class="ios-btn bold" id="btnSimpanTP" onclick="simpanTP()">Oke</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const GAS_URL = 'https://script.google.com/macros/s/AKfycby4w7PBty7uJpJh-2jOZZePkjyx5y36VsEniHchw4f44ogYQdfiIe14TKQKUfU7o36hJA/exec';
+
+        let allSiswaData = [];
+        let dataSiswa = [];
+        let listJudulUjian = [];
+        let examCache = {}; // key: mapel|kelas|tahun|judul -> { config, kunci, dataMap, maxDetected }
+        let tpList = []; // [{ id, nama, jenisUjian, nomorSoalStr, soalNumbers, customMaxScores }]
+        let editingTpIndex = -1;
+        let tempCustomMax = {};
+
+        function setStatus(msg, isOk = false) {
+            const el = document.getElementById('statusMsg');
+            el.innerText = msg;
+            el.className = 'status-msg' + (isOk ? ' ok' : '');
+        }
+
+        // Ambil parameter URL jika dibuka dari inputnilaisumatif.html
+        function applyUrlParams() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('mapel')) document.getElementById('mapel').value = params.get('mapel');
+            if (params.get('tahun')) document.getElementById('tahun').value = params.get('tahun');
+            if (params.get('sekolah')) document.getElementById('sekolah').value = params.get('sekolah');
+            return params.get('kelas') || '';
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            const presetKelas = applyUrlParams();
+            setStatus("Memuat data siswa dan daftar jenis ujian dari server...");
+            try {
+                const [resSiswa, resOpt] = await Promise.all([
+                    fetch(GAS_URL + "?action=get_siswa"),
+                    fetch(GAS_URL + "?action=get_rekap_options")
+                ]);
+
+                const jsonSiswa = await resSiswa.json();
+                if (jsonSiswa.status === 'success') {
+                    allSiswaData = jsonSiswa.data || [];
+                    const uniqueClasses = [...new Set(allSiswaData.map(s => (s.kelas || '').toUpperCase()).filter(Boolean))].sort();
+                    const selKelas = document.getElementById('kelas');
+                    uniqueClasses.forEach(kls => selKelas.appendChild(new Option(kls, kls)));
+                    if (presetKelas && uniqueClasses.includes(presetKelas.toUpperCase())) {
+                        selKelas.value = presetKelas.toUpperCase();
+                    }
+                }
+
+                const jsonOpt = await resOpt.json();
+                if (jsonOpt.status === 'success') {
+                    document.getElementById('list_mapel').innerHTML = (jsonOpt.mapel || []).map(x => `<option value="${escapeHtml(x)}">`).join('');
+                    document.getElementById('list_tahun').innerHTML = (jsonOpt.tahun || []).map(x => `<option value="${escapeHtml(x)}">`).join('');
+                    listJudulUjian = jsonOpt.judul || [];
+                    populateJenisUjianDropdown();
+                }
+
+                setStatus("Data siap. Silakan pilih Kelas, Mapel, dan Tahun Ajaran.", true);
+                if (document.getElementById('kelas').value) {
+                    muatSiswaKelas();
+                }
+            } catch (error) {
+                console.error(error);
+                setStatus("Gagal terhubung ke server. Periksa koneksi internet Anda.");
+            }
+        });
+
+        function populateJenisUjianDropdown() {
+            const sel = document.getElementById('tp_jenis_ujian');
+            sel.innerHTML = '<option value="">-- Pilih Jenis Ujian --</option>';
+            listJudulUjian.forEach(j => {
+                sel.appendChild(new Option(j, j));
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function getStorageKey() {
+            const kls = document.getElementById('kelas').value.trim().toUpperCase();
+            const mapel = document.getElementById('mapel').value.trim().toUpperCase();
+            const tahun = document.getElementById('tahun').value.trim().toUpperCase();
+            return `rekap_tp_v1_${kls}_${mapel}_${tahun}`;
+        }
+
+        function saveLocalState() {
+            const kls = document.getElementById('kelas').value;
+            if (!kls) return;
+            const state = {
+                kkm: parseFloat(document.getElementById('kkm').value) || 75,
+                tpList: tpList
+            };
+            try {
+                localStorage.setItem(getStorageKey(), JSON.stringify(state));
+            } catch (e) {}
+        }
+
+        async function loadLocalState() {
+            try {
+                const raw = localStorage.getItem(getStorageKey());
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed.kkm !== undefined) document.getElementById('kkm').value = parsed.kkm;
+                    tpList = Array.isArray(parsed.tpList) ? parsed.tpList : [];
+                    // Preload data ujian untuk semua TP yang tersimpan
+                    const uniqueExams = [...new Set(tpList.map(t => t.jenisUjian).filter(Boolean))];
+                    for (const judul of uniqueExams) {
+                        await fetchExamData(judul);
+                    }
+                    return;
+                }
+            } catch (e) {}
+            tpList = [];
+        }
+
+        function syncHeaderLabels() {
+            document.getElementById('lbl_sekolah').innerText = document.getElementById('sekolah').value || '-';
+            document.getElementById('lbl_mapel').innerText = document.getElementById('mapel').value || '-';
+            document.getElementById('lbl_kelas').innerText = document.getElementById('kelas').value || '-';
+            document.getElementById('lbl_tahun').innerText = document.getElementById('tahun').value || '-';
+            document.getElementById('lbl_kkm').innerText = document.getElementById('kkm').value || '75';
+            document.getElementById('lbl_jml_tp').innerText = tpList.length;
+
+            document.getElementById('lbl_jabatan').innerText = document.getElementById('input_jabatan').value || 'Guru Kelas';
+            const namaGuru = document.getElementById('input_nama_guru').value.trim();
+            document.getElementById('lbl_nama_guru').innerText = namaGuru ? namaGuru : '( .................................................... )';
+            const nip = document.getElementById('input_nip').value.trim();
+            document.getElementById('lbl_nip').innerText = nip ? `NIP/NUPTK: ${nip}` : 'NIP/NUPTK: ..............................';
+        }
+
+        async function onFilterChanged() {
+            if (document.getElementById('kelas').value) {
+                await muatSiswaKelas();
+            }
+        }
+
+        function onKkmChanged() {
+            syncHeaderLabels();
+            saveLocalState();
+            renderTable();
+        }
+
+        async function muatSiswaKelas() {
+            const kls = document.getElementById('kelas').value;
+            if (!kls) {
+                alert("Silakan pilih Kelas terlebih dahulu.");
+                return;
+            }
+            dataSiswa = allSiswaData.filter(s => (s.kelas || '').toLowerCase() === kls.toLowerCase());
+            if (dataSiswa.length === 0) {
+                dataSiswa = [{ nama: "Belum ada data siswa di kelas ini" }];
+            }
+
+            setStatus(`Memuat data kelas ${kls}...`);
+            await loadLocalState();
+            syncHeaderLabels();
+            document.getElementById('printArea').style.display = 'block';
+            renderTable();
+            setStatus(`Menampilkan ${dataSiswa.length} siswa kelas ${kls}.`, true);
+        }
+
+        // Ambil data ujian dari GAS (dengan cache)
+        async function fetchExamData(judul) {
+            const mapel = document.getElementById('mapel').value.trim();
+            const kelas = document.getElementById('kelas').value.trim();
+            const tahun = document.getElementById('tahun').value.trim();
+            const cacheKey = `${mapel}|${kelas}|${tahun}|${judul}`;
+
+            if (examCache[cacheKey]) return examCache[cacheKey];
+
+            const url = `${GAS_URL}?action=get_rekap_sumatif&mapel=${encodeURIComponent(mapel)}&kelas=${encodeURIComponent(kelas)}&tahun=${encodeURIComponent(tahun)}&judul=${encodeURIComponent(judul)}`;
+            const res = await fetch(url);
+            const json = await res.json();
+
+            if (json.status !== 'success') {
+                throw new Error("Gagal mengambil data ujian dari server.");
+            }
+
+            const rawData = json.data || [];
+            let kunci = { pg: [], pgk: [], max_pgk: [] };
+            if (Array.isArray(json.kunci)) {
+                kunci = { pg: json.kunci, pgk: [], max_pgk: [] };
+            } else if (typeof json.kunci === 'object' && json.kunci !== null) {
+                kunci = {
+                    pg: json.kunci.pg || [],
+                    pgk: json.kunci.pgk || [],
+                    max_pgk: json.kunci.max_pgk || []
+                };
+            }
+
+            const sampleAns = rawData.length > 0 && rawData[0].jawaban ? rawData[0].jawaban : {};
+            const configPG = (kunci.pg && kunci.pg.length > 0) ? kunci.pg.length : (sampleAns.pg ? sampleAns.pg.length : 0);
+            const configPGK = (kunci.pgk && kunci.pgk.length > 0) ? kunci.pgk.length : (sampleAns.pgk ? sampleAns.pgk.length : 0);
+            const configIsian = sampleAns.isian ? sampleAns.isian.length : 0;
+            const configEsai = sampleAns.esai ? sampleAns.esai.length : 0;
+
+            // Deteksi nilai maksimal aktual untuk Isian & Esai dari data kelas
+            const maxIsianDetected = new Array(configIsian).fill(0);
+            const maxEsaiDetected = new Array(configEsai).fill(0);
+            const dataMap = {};
+
+            rawData.forEach(item => {
+                const keyNama = (item.nama || '').trim().toLowerCase();
+                dataMap[keyNama] = item;
+                const ans = item.jawaban || {};
+                if (Array.isArray(ans.isian)) {
+                    ans.isian.forEach((v, i) => {
+                        const num = parseFloat(v) || 0;
+                        if (i < configIsian && num > maxIsianDetected[i]) maxIsianDetected[i] = num;
+                    });
+                }
+                if (Array.isArray(ans.esai)) {
+                    ans.esai.forEach((v, i) => {
+                        const num = parseFloat(v) || 0;
+                        if (i < configEsai && num > maxEsaiDetected[i]) maxEsaiDetected[i] = num;
+                    });
+                }
+            });
+
+            const examObj = {
+                judul,
+                found: rawData.length > 0,
+                config: { pg: configPG, pgk: configPGK, isian: configIsian, esai: configEsai, total: configPG + configPGK + configIsian + configEsai },
+                kunci,
+                dataMap,
+                maxIsianDetected,
+                maxEsaiDetected
+            };
+
+            examCache[cacheKey] = examObj;
+            return examObj;
+        }
+
+        // Parse input nomor soal seperti "1, 11, 17-18, 26" -> [1, 11, 17, 18, 26]
+        function parseSoalNumbers(str) {
+            const result = [];
+            const seen = new Set();
+            const parts = String(str || '').split(/[,;\s]+/).filter(Boolean);
+            for (const part of parts) {
+                if (part.includes('-')) {
+                    const [aStr, bStr] = part.split('-');
+                    const a = parseInt(aStr, 10), b = parseInt(bStr, 10);
+                    if (!isNaN(a) && !isNaN(b) && a > 0 && b >= a && (b - a) <= 200) {
+                        for (let n = a; n <= b; n++) {
+                            if (!seen.has(n)) { seen.add(n); result.push(n); }
+                        }
+                    }
+                } else {
+                    const n = parseInt(part, 10);
+                    if (!isNaN(n) && n > 0 && !seen.has(n)) {
+                        seen.add(n);
+                        result.push(n);
+                    }
+                }
+            }
+            return result;
+        }
+
+        // Mendapatkan info tipe & default skor maks untuk nomor soal q (1-based)
+        function getQuestionMeta(examObj, q) {
+            const { pg, pgk, isian, esai } = examObj.config;
+            if (q >= 1 && q <= pg) {
+                return { type: 'PG', idx: q - 1, defaultMax: 1 };
+            }
+            if (q > pg && q <= pg + pgk) {
+                const idx = q - pg - 1;
+                const kMax = parseFloat(examObj.kunci.max_pgk[idx]);
+                return { type: 'PGK', idx, defaultMax: (!isNaN(kMax) && kMax > 0) ? kMax : 2 };
+            }
+            if (q > pg + pgk && q <= pg + pgk + isian) {
+                const idx = q - pg - pgk - 1;
+                const det = examObj.maxIsianDetected[idx];
+                return { type: 'ISIAN', idx, defaultMax: det > 0 ? det : 2 };
+            }
+            if (q > pg + pgk + isian && q <= pg + pgk + isian + esai) {
+                const idx = q - pg - pgk - isian - 1;
+                const det = examObj.maxEsaiDetected[idx];
+                return { type: 'ESAI', idx, defaultMax: det > 0 ? det : 10 };
+            }
+            return { type: 'INVALID', idx: -1, defaultMax: 0 };
+        }
+
+        // Hitung skor siswa pada 1 TP
+        function hitungSkorSiswaTP(siswaNama, tp) {
+            const mapel = document.getElementById('mapel').value.trim();
+            const kelas = document.getElementById('kelas').value.trim();
+            const tahun = document.getElementById('tahun').value.trim();
+            const examObj = examCache[`${mapel}|${kelas}|${tahun}|${tp.jenisUjian}`];
+
+            if (!examObj || !examObj.found) {
+                return { nilai: null, earned: 0, max: 0, detail: 'Data ujian belum ditemukan untuk Mapel/Kelas/Tahun ini.' };
+            }
+
+            const rec = examObj.dataMap[(siswaNama || '').trim().toLowerCase()];
+            const ans = rec && rec.jawaban ? rec.jawaban : { pg: [], pgk: [], isian: [], esai: [] };
+
+            let totalEarned = 0;
+            let totalMax = 0;
+            const detailParts = [];
+
+            tp.soalNumbers.forEach(q => {
+                const meta = getQuestionMeta(examObj, q);
+                if (meta.type === 'INVALID') return;
+
+                const customVal = tp.customMaxScores && tp.customMaxScores[q] !== undefined ? parseFloat(tp.customMaxScores[q]) : NaN;
+                const maxScore = (!isNaN(customVal) && customVal > 0) ? customVal : meta.defaultMax;
+                let earned = 0;
+
+                if (meta.type === 'PG') {
+                    const sAns = String((ans.pg && ans.pg[meta.idx]) || '').trim().toUpperCase();
+                    const key = String((examObj.kunci.pg && examObj.kunci.pg[meta.idx]) || '').trim().toUpperCase();
+                    if (sAns !== '' && key !== '' && sAns === key) {
+                        earned = maxScore; // default 1
+                    }
+                } else if (meta.type === 'PGK') {
+                    const sAns = String((ans.pgk && ans.pgk[meta.idx]) || '').toUpperCase().replace(/\s/g, '').split('').sort().join('');
+                    const key = String((examObj.kunci.pgk && examObj.kunci.pgk[meta.idx]) || '').toUpperCase().replace(/\s/g, '').split('').sort().join('');
+                    if (sAns !== '' && key !== '' && sAns === key) {
+                        earned = maxScore; // default bobot PGK (misal 2)
+                    }
+                } else if (meta.type === 'ISIAN') {
+                    earned = parseFloat(ans.isian && ans.isian[meta.idx]) || 0;
+                } else if (meta.type === 'ESAI') {
+                    earned = parseFloat(ans.esai && ans.esai[meta.idx]) || 0;
+                }
+
+                totalEarned += earned;
+                totalMax += maxScore;
+                detailParts.push(`No.${q}(${meta.type}): ${earned}/${maxScore}`);
+            });
+
+            const nilai = totalMax > 0 ? (totalEarned * 100) / totalMax : 0;
+            return {
+                nilai,
+                earned: totalEarned,
+                max: totalMax,
+                detail: `${detailParts.join(' | ')} => Total ${totalEarned}/${totalMax} = ${formatAngka(nilai)}`
+            };
+        }
+
+        function formatAngka(num) {
+            if (num === null || num === undefined || isNaN(num)) return '-';
+            return Number.isInteger(num) ? String(num) : (Math.round(num * 10) / 10).toFixed(1).replace(/\.0$/, '');
+        }
+
+        // MODAL TAMBAH / EDIT TP
+        function bukaModalTambahTP(editIdx = -1) {
+            if (!document.getElementById('kelas').value) {
+                alert("Pilih Kelas terlebih dahulu sebelum menambah TP!");
+                return;
+            }
+            if (!document.getElementById('mapel').value.trim() || !document.getElementById('tahun').value.trim()) {
+                alert("Harap isi Mata Pelajaran dan Tahun Ajaran terlebih dahulu agar data nilai ujian dapat ditarik dengan tepat.");
+                return;
+            }
+
+            editingTpIndex = editIdx;
+            tempCustomMax = {};
+
+            const titleEl = document.getElementById('tpModalTitle');
+            const namaEl = document.getElementById('tp_nama');
+            const ujianEl = document.getElementById('tp_jenis_ujian');
+            const soalEl = document.getElementById('tp_nomor_soal');
+
+            if (editIdx >= 0) {
+                const tp = tpList[editIdx];
+                titleEl.innerText = `Edit TP ${editIdx + 1}`;
+                namaEl.value = tp.nama;
+                ujianEl.value = tp.jenisUjian;
+                soalEl.value = tp.nomorSoalStr;
+                tempCustomMax = { ...(tp.customMaxScores || {}) };
+            } else {
+                titleEl.innerText = `Tambah TP ${tpList.length + 1}`;
+                namaEl.value = '';
+                // Default pilih jenis ujian terakhir jika sudah pernah pilih
+                ujianEl.value = tpList.length > 0 ? tpList[tpList.length - 1].jenisUjian : '';
+                soalEl.value = '';
+            }
+
+            document.getElementById('tpModalOverlay').classList.add('active');
+            if (ujianEl.value) {
+                onExamSelectedInModal();
+            } else {
+                document.getElementById('examInfoBox').style.display = 'none';
+                document.getElementById('soalPreviewBox').style.display = 'none';
+            }
+            namaEl.focus();
+        }
+
+        function tutupModalTP() {
+            document.getElementById('tpModalOverlay').classList.remove('active');
+        }
+
+        async function onExamSelectedInModal() {
+            const judul = document.getElementById('tp_jenis_ujian').value;
+            const infoBox = document.getElementById('examInfoBox');
+
+            if (!judul) {
+                infoBox.style.display = 'none';
+                document.getElementById('soalPreviewBox').style.display = 'none';
+                return;
+            }
+
+            infoBox.style.display = 'block';
+            infoBox.innerText = "⏳ Mengambil data soal & nilai ujian dari server...";
+
+            try {
+                const examObj = await fetchExamData(judul);
+                if (!examObj.found) {
+                    infoBox.innerHTML = `⚠️ Data nilai untuk ujian <strong>${escapeHtml(judul)}</strong> pada Mapel/Kelas/Tahun ini belum tersimpan di database.`;
+                } else {
+                    const { pg, pgk, isian, esai, total } = examObj.config;
+                    const parts = [];
+                    let start = 1;
+                    if (pg > 0) { parts.push(`<strong>PG:</strong> No ${start}–${start + pg - 1}`); start += pg; }
+                    if (pgk > 0) { parts.push(`<strong>PGK:</strong> No ${start}–${start + pgk - 1}`); start += pgk; }
+                    if (isian > 0) { parts.push(`<strong>Isian:</strong> No ${start}–${start + isian - 1}`); start += isian; }
+                    if (esai > 0) { parts.push(`<strong>Esai:</strong> No ${start}–${start + esai - 1}`); start += esai; }
+                    infoBox.innerHTML = `✅ Data ditemukan (Total ${total} soal):<br>${parts.join(' &nbsp;|&nbsp; ')}`;
+                }
+                updateSoalPreview();
+            } catch (e) {
+                infoBox.innerText = "❌ Gagal mengambil data ujian dari server.";
+            }
+        }
+
+        function updateSoalPreview() {
+            const judul = document.getElementById('tp_jenis_ujian').value;
+            const soalStr = document.getElementById('tp_nomor_soal').value;
+            const previewBox = document.getElementById('soalPreviewBox');
+            const chipGrid = document.getElementById('soalChipGrid');
+
+            const mapel = document.getElementById('mapel').value.trim();
+            const kelas = document.getElementById('kelas').value.trim();
+            const tahun = document.getElementById('tahun').value.trim();
+            const examObj = examCache[`${mapel}|${kelas}|${tahun}|${judul}`];
+
+            const nums = parseSoalNumbers(soalStr);
+            if (!examObj || !examObj.found || nums.length === 0) {
+                previewBox.style.display = 'none';
+                return;
+            }
+
+            previewBox.style.display = 'block';
+            chipGrid.innerHTML = '';
+
+            nums.forEach(q => {
+                const meta = getQuestionMeta(examObj, q);
+                const chip = document.createElement('div');
+                if (meta.type === 'INVALID') {
+                    chip.className = 'soal-chip invalid';
+                    chip.innerHTML = `<span>No.${q} (Tidak ada)</span>`;
+                } else {
+                    const val = tempCustomMax[q] !== undefined ? tempCustomMax[q] : meta.defaultMax;
+                    chip.className = 'soal-chip';
+                    chip.innerHTML = `
+                        <span><strong>No.${q}</strong> (${meta.type})</span>
+                        <input type="number" min="0.5" step="0.5" value="${val}" data-q="${q}" oninput="onCustomMaxChange(${q}, this.value)" title="Skor maksimal soal No.${q}">
+                    `;
+                }
+                chipGrid.appendChild(chip);
+            });
+
+            recalcPreviewMax(examObj, nums);
+        }
+
+        function onCustomMaxChange(q, val) {
+            const num = parseFloat(val);
+            if (!isNaN(num) && num > 0) {
+                tempCustomMax[q] = num;
+            }
+            const judul = document.getElementById('tp_jenis_ujian').value;
+            const mapel = document.getElementById('mapel').value.trim();
+            const kelas = document.getElementById('kelas').value.trim();
+            const tahun = document.getElementById('tahun').value.trim();
+            const examObj = examCache[`${mapel}|${kelas}|${tahun}|${judul}`];
+            if (examObj) {
+                recalcPreviewMax(examObj, parseSoalNumbers(document.getElementById('tp_nomor_soal').value));
+            }
+        }
+
+        function recalcPreviewMax(examObj, nums) {
+            let sum = 0;
+            nums.forEach(q => {
+                const meta = getQuestionMeta(examObj, q);
+                if (meta.type !== 'INVALID') {
+                    const v = tempCustomMax[q] !== undefined ? parseFloat(tempCustomMax[q]) : meta.defaultMax;
+                    sum += (!isNaN(v) && v > 0) ? v : meta.defaultMax;
+                }
+            });
+            document.getElementById('previewTotalMax').innerText = `Total Skor Maks: ${formatAngka(sum)}`;
+        }
+
+        async function simpanTP() {
+            const nama = document.getElementById('tp_nama').value.trim();
+            const jenisUjian = document.getElementById('tp_jenis_ujian').value;
+            const nomorSoalStr = document.getElementById('tp_nomor_soal').value.trim();
+
+            if (!nama) return alert("Harap isi Nama TP terlebih dahulu!");
+            if (!jenisUjian) return alert("Harap pilih Jenis Ujian!");
+            const soalNumbers = parseSoalNumbers(nomorSoalStr);
+            if (soalNumbers.length === 0) return alert("Harap masukkan minimal 1 Nomor Soal yang valid (contoh: 1,11,17,18,26)!");
+
+            const btn = document.getElementById('btnSimpanTP');
+            btn.disabled = true;
+            btn.innerText = "Memproses...";
+
+            try {
+                await fetchExamData(jenisUjian);
+                const tpObj = {
+                    id: Date.now(),
+                    nama,
+                    jenisUjian,
+                    nomorSoalStr,
+                    soalNumbers,
+                    customMaxScores: { ...tempCustomMax }
+                };
+
+                if (editingTpIndex >= 0) {
+                    tpList[editingTpIndex] = tpObj;
+                } else {
+                    tpList.push(tpObj);
+                }
+
+                tutupModalTP();
+                syncHeaderLabels();
+                saveLocalState();
+                renderTable();
+            } catch (e) {
+                alert("Gagal memuat data ujian: " + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Oke";
+            }
+        }
+
+        function hapusTP(idx) {
+            if (!confirm(`Hapus kolom TP ${idx + 1} (${tpList[idx].nama})?`)) return;
+            tpList.splice(idx, 1);
+            syncHeaderLabels();
+            saveLocalState();
+            renderTable();
+        }
+
+        function resetSemuaTP() {
+            if (tpList.length === 0) return;
+            if (!confirm("Hapus semua kolom TP untuk kelas, mapel, dan tahun ajaran ini?")) return;
+            tpList = [];
+            syncHeaderLabels();
+            saveLocalState();
+            renderTable();
+        }
+
+        // RENDER TABEL REKAP + STATISTIK
+        function renderTable() {
+            const kkm = parseFloat(document.getElementById('kkm').value) || 0;
+            document.getElementById('emptyTpHint').style.display = tpList.length === 0 ? 'block' : 'none';
+
+            let html = `<table class="data-table" id="tabelRekapTP"><thead>`;
+
+            // Baris Header 1: NO | NAMA SISWA | TP 1 | TP 2 | ... | RATA-RATA
+            html += `<tr>
+                <th rowspan="2" class="col-no">NO</th>
+                <th rowspan="2" class="col-nama">NAMA SISWA</th>`;
+
+            tpList.forEach((tp, idx) => {
+                html += `<th>
+                    TP ${idx + 1}
+                    <span class="tp-header-tools no-print">
+                        <button class="tp-tool-btn" title="Edit TP ${idx + 1}" onclick="bukaModalTambahTP(${idx})">✏️</button>
+                        <button class="tp-tool-btn" title="Hapus TP ${idx + 1}" onclick="hapusTP(${idx})">🗑️</button>
+                    </span>
+                </th>`;
+            });
+
+            html += `<th rowspan="2" class="col-rata">NILAI<br>RATA-RATA</th></tr>`;
+
+            // Baris Header 2: Nama TP di bawah TP 1, TP 2, dst
+            html += `<tr class="tp-desc-row">`;
+            tpList.forEach(tp => {
+                html += `<th>
+                    <div>${escapeHtml(tp.nama)}</div>
+                    <span class="tp-meta-badge no-print">${escapeHtml(tp.jenisUjian)}<br>Soal: ${escapeHtml(tp.nomorSoalStr)}</span>
+                </th>`;
+            });
+            html += `</tr></thead><tbody>`;
+
+            // Akumulasi untuk statistik & rata-rata per TP
+            const tpSums = new Array(tpList.length).fill(0);
+            const tpCounts = new Array(tpList.length).fill(0);
+            const studentAverages = [];
+
+            dataSiswa.forEach((siswa, sIdx) => {
+                html += `<tr>
+                    <td class="col-no">${sIdx + 1}</td>
+                    <td class="col-nama">${escapeHtml(siswa.nama)}</td>`;
+
+                let sumTP = 0;
+                let validTP = 0;
+
+                tpList.forEach((tp, tpIdx) => {
+                    const res = hitungSkorSiswaTP(siswa.nama, tp);
+                    if (res.nilai === null) {
+                        html += `<td title="${escapeHtml(res.detail)}">-</td>`;
+                    } else {
+                        const isBelow = res.nilai < kkm;
+                        sumTP += res.nilai;
+                        validTP++;
+                        tpSums[tpIdx] += res.nilai;
+                        tpCounts[tpIdx]++;
+                        html += `<td class="${isBelow ? 'below-kkm' : ''}" title="${escapeHtml(res.detail)}">${formatAngka(res.nilai)}</td>`;
+                    }
+                });
+
+                if (validTP > 0) {
+                    const avg = sumTP / validTP;
+                    const isAvgBelow = avg < kkm;
+                    studentAverages.push({ nama: siswa.nama, avg });
+                    html += `<td class="col-rata ${isAvgBelow ? 'below-kkm' : ''}">${formatAngka(avg)}</td>`;
+                } else {
+                    html += `<td class="col-rata">-</td>`;
+                }
+
+                html += `</tr>`;
+            });
+
+            html += `</tbody>`;
+
+            // Baris footer tabel: Rata-rata per TP
+            if (tpList.length > 0) {
+                html += `<tfoot><tr>
+                    <td colspan="2" style="text-align:right; padding-right:10px;">RATA-RATA PER TP</td>`;
+                tpList.forEach((_, idx) => {
+                    const avgTp = tpCounts[idx] > 0 ? tpSums[idx] / tpCounts[idx] : null;
+                    html += `<td>${formatAngka(avgTp)}</td>`;
+                });
+                const grandAvg = studentAverages.length > 0
+                    ? studentAverages.reduce((a, b) => a + b.avg, 0) / studentAverages.length
+                    : null;
+                html += `<td>${formatAngka(grandAvg)}</td></tr></tfoot>`;
+            }
+
+            html += `</table>`;
+            document.getElementById('tableContainer').innerHTML = html;
+
+            hitungStatistikKelas(studentAverages, kkm);
+        }
+
+        function hitungStatistikKelas(studentAverages, kkm) {
+            document.getElementById('stat_kkm_val').innerText = kkm;
+
+            if (studentAverages.length === 0) {
+                document.getElementById('stat_rata').innerText = '0';
+                document.getElementById('stat_tinggi').innerText = '0';
+                document.getElementById('stat_rendah').innerText = '0';
+                document.getElementById('stat_nama_tinggi').innerText = '(-)';
+                document.getElementById('stat_nama_rendah').innerText = '(-)';
+                document.getElementById('stat_tuntas').innerText = '0';
+                document.getElementById('stat_persen_tuntas').innerText = '0%';
+                document.getElementById('stat_belum').innerText = '0';
+                return;
+            }
+
+            let total = 0, tertinggi = -Infinity, terendah = Infinity;
+            let namaTinggi = [], namaRendah = [];
+            let tuntas = 0, belum = 0;
+
+            studentAverages.forEach(item => {
+                total += item.avg;
+                if (item.avg > tertinggi) { tertinggi = item.avg; namaTinggi = [item.nama]; }
+                else if (Math.abs(item.avg - tertinggi) < 0.001) { namaTinggi.push(item.nama); }
+
+                if (item.avg < terendah) { terendah = item.avg; namaRendah = [item.nama]; }
+                else if (Math.abs(item.avg - terendah) < 0.001) { namaRendah.push(item.nama); }
+
+                if (item.avg >= kkm) tuntas++; else belum++;
+            });
+
+            const rata = total / studentAverages.length;
+            const persenTuntas = ((tuntas / studentAverages.length) * 100).toFixed(1).replace(/\.0$/, '');
+
+            document.getElementById('stat_rata').innerText = formatAngka(rata);
+            document.getElementById('stat_tinggi').innerText = formatAngka(tertinggi);
+            document.getElementById('stat_rendah').innerText = formatAngka(terendah);
+            document.getElementById('stat_nama_tinggi').innerText = `(${namaTinggi.join(', ')})`;
+            document.getElementById('stat_nama_rendah').innerText = `(${namaRendah.join(', ')})`;
+            document.getElementById('stat_tuntas').innerText = tuntas;
+            document.getElementById('stat_persen_tuntas').innerText = `${persenTuntas}%`;
+            document.getElementById('stat_belum').innerText = belum;
+        }
+
+        function exportCSV() {
+            if (dataSiswa.length === 0) return alert("Belum ada data untuk diunduh.");
+            const rows = [];
+            const header1 = ['NO', 'NAMA SISWA', ...tpList.map((tp, i) => `TP ${i + 1}: ${tp.nama}`), 'NILAI RATA-RATA'];
+            rows.push(header1);
+
+            dataSiswa.forEach((siswa, idx) => {
+                let sum = 0, cnt = 0;
+                const tpVals = tpList.map(tp => {
+                    const res = hitungSkorSiswaTP(siswa.nama, tp);
+                    if (res.nilai !== null) { sum += res.nilai; cnt++; return formatAngka(res.nilai); }
+                    return '';
+                });
+                const avg = cnt > 0 ? formatAngka(sum / cnt) : '';
+                rows.push([idx + 1, siswa.nama, ...tpVals, avg]);
+            });
+
+            const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const kls = document.getElementById('kelas').value || 'kelas';
+            const mapel = document.getElementById('mapel').value || 'mapel';
+            a.href = url;
+            a.download = `Rekap_TP_${kls}_${mapel}.csv`.replace(/\s+/g, '_');
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
