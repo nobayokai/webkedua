@@ -4,201 +4,477 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rekap Penilaian Per Tujuan Pembelajaran (TP)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --header-bg: #f0f0f0;
-            --header-color: #000000;
-            --body-color: #000000;
-            --col-bg: #ffffff;
-            --bg-below-kkm: #ffcdd2;
-            --text-below-kkm: #b71c1c;
-            --bg-tuntas: #e8f5e9;
-            --primary: #007bff;
-            --success: #28a745;
-            --danger: #dc3545;
-            --secondary: #6c757d;
-        }
-        * { box-sizing: border-box; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            font-size: 12px;
-            margin: 20px;
-            color: var(--body-color);
-            background: #ffffff;
+            --bg-page: #f1f5f9;
+            --bg-card: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-soft: #e2e8f0;
+            --border-table: #334155;
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --primary-soft: #eff6ff;
+            --emerald: #059669;
+            --emerald-dark: #047857;
+            --emerald-soft: #ecfdf5;
+            --amber: #d97706;
+            --amber-soft: #fffbeb;
+            --danger: #dc2626;
+            --danger-dark: #b91c1c;
+            --bg-below-kkm: #fee2e2;
+            --text-below-kkm: #b91c1c;
+            --radius-lg: 16px;
+            --radius-md: 10px;
+            --shadow-card: 0 4px 20px rgba(15, 23, 42, 0.06);
         }
 
-        /* SETUP PANEL */
-        .setup-panel {
-            background: #f4f4f4;
-            padding: 16px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            border: 1px solid #ddd;
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 13px;
+            margin: 0;
+            padding: 20px;
+            color: var(--text-main);
+            background: var(--bg-page);
+            line-height: 1.5;
         }
-        .setup-header {
+
+        .container {
+            max-width: 1360px;
+            margin: 0 auto;
+        }
+
+        /* TOP BANNER */
+        .topbar {
+            background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 55%, #0284c7 100%);
+            color: #ffffff;
+            border-radius: var(--radius-lg);
+            padding: 20px 24px;
+            margin-bottom: 18px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 1px solid #ccc;
-            padding-bottom: 10px;
-            margin-bottom: 12px;
             flex-wrap: wrap;
-            gap: 10px;
+            gap: 14px;
+            box-shadow: 0 10px 25px rgba(37, 99, 235, 0.22);
         }
-        .setup-header h3 { margin: 0; font-size: 16px; }
-        .form-group {
-            margin-bottom: 10px;
+        .topbar-left {
             display: flex;
-            gap: 10px;
             align-items: center;
+            gap: 14px;
+        }
+        .topbar-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+        .topbar h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.3px;
+        }
+        .topbar p {
+            margin: 3px 0 0;
+            font-size: 12.5px;
+            color: rgba(255, 255, 255, 0.86);
+        }
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
             flex-wrap: wrap;
         }
-        .form-group label {
-            font-weight: bold;
-            min-width: 135px;
+        .sync-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.25);
         }
-        input[type="text"], input[type="number"], select {
-            padding: 6px 8px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            font-size: 12px;
-            background: #fff;
+        .sync-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4ade80;
+        }
+        .sync-dot.loading { background: #fbbf24; animation: pulse 1s infinite; }
+        .sync-dot.error { background: #f87171; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.35; }
+        }
+
+        /* SETUP PANEL CARD */
+        .setup-panel {
+            background: var(--bg-card);
+            border-radius: var(--radius-lg);
+            padding: 20px 24px;
+            margin-bottom: 18px;
+            border: 1px solid var(--border-soft);
+            box-shadow: var(--shadow-card);
+        }
+        .setup-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+        .field-box {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .field-box label {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #334155;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+        .field-box input,
+        .field-box select {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 9px;
+            font-size: 13px;
+            font-family: inherit;
+            color: var(--text-main);
+            background: #ffffff;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .field-box input:focus,
+        .field-box select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+        .kkm-input-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .kkm-input-wrap input {
+            font-weight: 800;
+            color: var(--primary-dark);
+            text-align: center;
+            max-width: 95px;
+        }
+        .kkm-pill {
+            font-size: 11px;
+            color: var(--danger-dark);
+            background: var(--bg-below-kkm);
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .divider-soft {
+            height: 1px;
+            background: var(--border-soft);
+            margin: 14px 0 16px;
+        }
+
+        /* ACTION BAR */
+        .action-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .action-group {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            flex-wrap: wrap;
         }
         button, .btn-link {
-            padding: 8px 14px;
+            padding: 9px 16px;
             background: var(--primary);
-            color: white;
+            color: #ffffff;
             border: none;
-            border-radius: 4px;
+            border-radius: 10px;
             cursor: pointer;
-            font-weight: bold;
-            font-size: 12px;
-            transition: 0.2s;
+            font-weight: 700;
+            font-size: 12.5px;
+            font-family: inherit;
+            transition: all 0.18s ease;
             text-decoration: none;
             display: inline-flex;
             align-items: center;
-            gap: 5px;
+            justify-content: center;
+            gap: 7px;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
         }
-        button:hover, .btn-link:hover { opacity: 0.9; }
-        .btn-success { background: var(--success); }
-        .btn-print { background: var(--secondary); }
-        .btn-danger { background: var(--danger); }
-        .btn-outline {
-            background: #fff;
-            color: #333;
-            border: 1px solid #bbb;
+        button:hover, .btn-link:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
         }
-        .btn-sm {
-            padding: 3px 6px;
-            font-size: 10px;
-            border-radius: 3px;
-        }
+        button:active { transform: translateY(0); }
+        button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 
-        /* HEADER CETAK */
-        .header-info { width: 100%; margin-bottom: 12px; border-collapse: collapse; }
-        .header-info td { padding: 3px 4px; font-weight: bold; font-size: 13px; }
-        .title {
-            text-align: center;
-            font-size: 16px;
-            font-weight: bold;
-            margin: 14px 0;
+        .btn-primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+        .btn-add-tp { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
+        .btn-save { background: linear-gradient(135deg, #059669, #047857); }
+        .btn-print { background: #475569; }
+        .btn-outline {
+            background: #ffffff;
+            color: #334155;
+            border: 1.5px solid #cbd5e1;
+            box-shadow: none;
+        }
+        .btn-outline:hover { background: #f8fafc; border-color: #94a3b8; }
+        .btn-topbar {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: none;
+        }
+        .btn-topbar:hover { background: rgba(255, 255, 255, 0.28); }
+        .btn-danger-soft {
+            background: #fef2f2;
+            color: var(--danger-dark);
+            border: 1.5px solid #fecaca;
+            box-shadow: none;
+        }
+        .btn-danger-soft:hover { background: #fee2e2; }
+
+        .status-bar {
+            margin-top: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            min-height: 18px;
+        }
+        .status-bar.ok { color: var(--emerald-dark); }
+        .status-bar.err { color: var(--danger-dark); }
+
+        /* KPI SUMMARY CARDS (LAYAR SAJA) */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+        .kpi-card {
+            background: var(--bg-card);
+            border-radius: 14px;
+            padding: 15px 18px;
+            border: 1px solid var(--border-soft);
+            box-shadow: var(--shadow-card);
+            display: flex;
+            align-items: center;
+            gap: 13px;
+        }
+        .kpi-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+        .kpi-blue { background: #dbeafe; color: #1d4ed8; }
+        .kpi-green { background: #d1fae5; color: #047857; }
+        .kpi-amber { background: #fef3c7; color: #b45309; }
+        .kpi-red { background: #fee2e2; color: #b91c1c; }
+        .kpi-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
             text-transform: uppercase;
             letter-spacing: 0.3px;
+        }
+        .kpi-val {
+            font-size: 21px;
+            font-weight: 800;
+            color: var(--text-main);
+            line-height: 1.2;
+        }
+        .kpi-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 160px;
+        }
+
+        /* KERTAS / AREA REKAP */
+        .paper-card {
+            background: #ffffff;
+            border-radius: var(--radius-lg);
+            padding: 24px 28px;
+            border: 1px solid var(--border-soft);
+            box-shadow: var(--shadow-card);
+        }
+
+        .header-info {
+            width: 100%;
+            margin-bottom: 14px;
+            border-collapse: collapse;
+        }
+        .header-info td {
+            padding: 3px 6px;
+            font-weight: 600;
+            font-size: 13px;
+            color: #1e293b;
+        }
+        .title {
+            text-align: center;
+            font-size: 17px;
+            font-weight: 800;
+            margin: 14px 0 18px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #0f172a;
+        }
+
+        .empty-tp-hint {
+            padding: 14px 16px;
+            background: var(--amber-soft);
+            border: 1px solid #fde68a;
+            border-radius: 10px;
+            margin-bottom: 14px;
+            font-size: 12.5px;
+            color: #92400e;
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
 
         /* TABEL REKAP */
         .table-wrapper {
-            max-height: 68vh;
+            max-height: 66vh;
             overflow: auto;
-            border: 1px solid black;
-            margin-bottom: 20px;
+            border: 1.5px solid var(--border-table);
+            border-radius: 8px;
+            margin-bottom: 22px;
         }
         table.data-table {
             width: 100%;
             border-collapse: separate;
             border-spacing: 0;
-            font-size: 11px;
+            font-size: 12px;
         }
         table.data-table th, table.data-table td {
-            border-right: 1px solid black;
-            border-bottom: 1px solid black;
-            padding: 6px 5px;
+            border-right: 1px solid #94a3b8;
+            border-bottom: 1px solid #94a3b8;
+            padding: 8px 7px;
             text-align: center;
             vertical-align: middle;
-            background-color: var(--col-bg);
+            background-color: #ffffff;
+        }
+        table.data-table th:last-child, table.data-table td:last-child {
+            border-right: none;
         }
         table.data-table thead th {
-            background-color: var(--header-bg);
-            font-weight: bold;
+            background-color: #e2e8f0;
+            color: #0f172a;
+            font-weight: 800;
             position: sticky;
             top: 0;
             z-index: 3;
-        }
-        table.data-table thead tr:first-child th {
-            border-top: 1px solid black;
+            border-bottom: 1.5px solid var(--border-table);
         }
         table.data-table thead tr.tp-desc-row th {
-            top: 32px;
+            top: 36px;
             z-index: 2;
-            font-weight: normal;
-            font-size: 10px;
-            background-color: #f9f9f9;
-            min-width: 110px;
-            max-width: 165px;
+            font-weight: 600;
+            font-size: 10.5px;
+            background-color: #f8fafc;
+            color: #334155;
+            min-width: 125px;
+            max-width: 180px;
             white-space: normal;
-            line-height: 1.3;
+            line-height: 1.35;
         }
-        table.data-table th:first-child, table.data-table td:first-child {
-            border-left: 1px solid black;
+        table.data-table tbody tr:nth-child(even) td {
+            background-color: #f8fafc;
+        }
+        table.data-table tbody tr:hover td {
+            background-color: #eff6ff;
         }
         table.data-table .col-no {
-            width: 35px;
-            min-width: 35px;
+            width: 42px;
+            min-width: 42px;
+            font-weight: 700;
+            color: #475569;
         }
         table.data-table .col-nama {
             text-align: left;
             white-space: nowrap;
-            min-width: 220px;
-            padding-left: 8px;
+            min-width: 230px;
+            padding-left: 12px;
+            font-weight: 600;
+            color: #0f172a;
         }
         table.data-table .col-rata {
-            font-weight: bold;
-            background-color: #f4f7fb;
-            min-width: 75px;
+            font-weight: 800;
+            background-color: #eff6ff !important;
+            color: #1e3a8a;
+            min-width: 88px;
         }
         table.data-table tfoot td {
-            background-color: #f0f0f0;
-            font-weight: bold;
+            background-color: #e2e8f0 !important;
+            font-weight: 800;
+            color: #0f172a;
+            border-top: 1.5px solid var(--border-table);
+            border-bottom: none;
         }
 
         .tp-header-tools {
             display: inline-flex;
-            gap: 4px;
-            margin-left: 5px;
+            gap: 3px;
+            margin-left: 6px;
             vertical-align: middle;
         }
         .tp-tool-btn {
-            background: transparent;
-            border: none;
-            padding: 1px 3px;
+            background: rgba(255,255,255,0.8);
+            border: 1px solid #cbd5e1;
+            padding: 2px 5px;
             cursor: pointer;
-            font-size: 11px;
-            color: #333;
+            font-size: 10.5px;
+            border-radius: 5px;
+            box-shadow: none;
+            color: #334155;
         }
-        .tp-tool-btn:hover { background: rgba(0,0,0,0.08); border-radius: 3px; }
+        .tp-tool-btn:hover { background: #ffffff; transform: none; box-shadow: none; }
         .tp-meta-badge {
             display: block;
-            margin-top: 3px;
-            font-size: 9px;
-            color: #555;
-            font-style: italic;
+            margin-top: 4px;
+            font-size: 9.5px;
+            color: #64748b;
+            font-weight: 500;
         }
 
         /* WARNA DI BAWAH KKM */
         .below-kkm {
             background-color: var(--bg-below-kkm) !important;
             color: var(--text-below-kkm) !important;
-            font-weight: bold;
+            font-weight: 800 !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
@@ -209,132 +485,142 @@
             justify-content: space-between;
             align-items: flex-start;
             font-size: 13px;
-            margin-top: 20px;
-            gap: 20px;
+            margin-top: 22px;
+            gap: 24px;
             flex-wrap: wrap;
         }
         .stats-box {
-            border: 1px solid #000;
-            padding: 14px 16px;
-            border-radius: 5px;
-            min-width: 320px;
-            background: #fff;
+            border: 1.5px solid #334155;
+            padding: 15px 18px;
+            border-radius: 10px;
+            min-width: 340px;
+            background: #f8fafc;
         }
-        .stats-box div { margin-bottom: 6px; }
+        .stats-box-title {
+            font-weight: 800;
+            margin-bottom: 10px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #cbd5e1;
+            color: #0f172a;
+        }
+        .stats-box div { margin-bottom: 5px; }
         .signature-area {
-            width: 260px;
+            width: 270px;
             text-align: center;
-            margin-right: 20px;
+            margin-right: 16px;
             font-size: 13px;
             display: flex;
             flex-direction: column;
             justify-content: flex-end;
         }
-        .signature-area .date { margin-bottom: 5px; }
-        .signature-area .role { margin-bottom: 70px; }
-        .signature-area .name { font-weight: bold; text-decoration: underline; }
+        .signature-area .date { margin-bottom: 4px; }
+        .signature-area .role { margin-bottom: 72px; font-weight: 600; }
+        .signature-area .name { font-weight: 800; text-decoration: underline; }
+        .signature-area .nip { font-size: 12px; color: #334155; margin-top: 2px; }
 
-        /* POPUP MODAL iOS STYLE */
+        /* POPUP MODAL MODERN */
         .ios-overlay {
             position: fixed;
             top: 0; left: 0;
             width: 100%; height: 100%;
-            background: rgba(0,0,0,0.45);
-            backdrop-filter: blur(4px);
+            background: rgba(15, 23, 42, 0.52);
+            backdrop-filter: blur(5px);
             display: flex;
             justify-content: center;
             align-items: center;
             z-index: 9999;
             opacity: 0;
             pointer-events: none;
-            transition: opacity 0.25s ease;
+            transition: opacity 0.22s ease;
             padding: 16px;
         }
-        .ios-overlay.active {
-            opacity: 1;
-            pointer-events: auto;
-        }
+        .ios-overlay.active { opacity: 1; pointer-events: auto; }
         .ios-modal {
-            background: rgba(255,255,255,0.97);
-            backdrop-filter: blur(20px);
-            border-radius: 14px;
+            background: #ffffff;
+            border-radius: 18px;
             width: 100%;
-            max-width: 480px;
-            box-shadow: 0 8px 28px rgba(0,0,0,0.25);
-            transform: scale(0.92);
-            transition: transform 0.25s ease;
+            max-width: 510px;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+            transform: scale(0.94);
+            transition: transform 0.22s ease;
             overflow: hidden;
         }
         .ios-overlay.active .ios-modal { transform: scale(1); }
+        .ios-modal.sm { max-width: 360px; text-align: center; }
         .ios-title {
-            font-weight: 700;
-            font-size: 16px;
-            padding: 16px 20px 6px;
+            font-weight: 800;
+            font-size: 17px;
+            padding: 18px 22px 10px;
             margin: 0;
-            text-align: center;
+            color: #0f172a;
+            border-bottom: 1px solid #f1f5f9;
         }
         .ios-body {
-            padding: 10px 20px 16px;
+            padding: 16px 22px 18px;
             max-height: 70vh;
             overflow-y: auto;
         }
-        .modal-field {
-            margin-bottom: 12px;
-        }
+        .modal-field { margin-bottom: 14px; }
         .modal-field label {
             display: block;
-            font-weight: bold;
-            margin-bottom: 4px;
+            font-weight: 700;
+            margin-bottom: 5px;
             font-size: 12px;
-            color: #222;
+            color: #334155;
         }
-        .modal-field input, .modal-field select, .modal-field textarea {
+        .modal-field input, .modal-field select {
             width: 100%;
-            padding: 8px 10px;
-            border: 1px solid #ccc;
-            border-radius: 6px;
+            padding: 9px 12px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 9px;
             font-size: 13px;
             font-family: inherit;
         }
+        .modal-field input:focus, .modal-field select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
         .modal-hint {
             font-size: 11px;
-            color: #666;
-            margin-top: 3px;
+            color: var(--text-muted);
+            margin-top: 4px;
         }
         .exam-info-box {
-            background: #eef6ff;
-            border: 1px solid #b6d4fe;
-            border-radius: 6px;
-            padding: 8px 10px;
-            font-size: 11px;
-            color: #084298;
-            margin-bottom: 12px;
+            background: var(--primary-soft);
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 11.5px;
+            color: #1e40af;
+            margin-bottom: 14px;
+            line-height: 1.5;
         }
         .soal-preview-box {
-            background: #f8f9fa;
-            border: 1px solid #dee2e6;
-            border-radius: 6px;
-            padding: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px;
             margin-top: 8px;
         }
         .soal-preview-title {
-            font-weight: bold;
-            font-size: 11px;
-            margin-bottom: 6px;
+            font-weight: 700;
+            font-size: 11.5px;
+            margin-bottom: 8px;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
         .soal-chip-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
-            gap: 6px;
+            grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+            gap: 7px;
         }
         .soal-chip {
-            background: #fff;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-            padding: 5px 6px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            padding: 5px 8px;
             font-size: 11px;
             display: flex;
             justify-content: space-between;
@@ -342,157 +628,267 @@
             gap: 4px;
         }
         .soal-chip input {
-            width: 44px;
-            padding: 2px 4px;
+            width: 46px;
+            padding: 3px 4px;
             text-align: center;
             font-size: 11px;
-            font-weight: bold;
+            font-weight: 700;
+            border-radius: 5px;
         }
         .soal-chip.invalid {
-            border-color: #dc3545;
-            background: #fff5f5;
-            color: #b71c1c;
+            border-color: #fca5a5;
+            background: #fef2f2;
+            color: #b91c1c;
         }
         .ios-actions {
             display: flex;
-            border-top: 1px solid rgba(60,60,67,0.22);
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
         }
         .ios-btn {
             flex: 1;
-            padding: 12px;
-            font-size: 15px;
-            color: #007aff;
-            background: none;
+            padding: 13px;
+            font-size: 14px;
+            color: #475569;
+            background: transparent;
             border: none;
+            border-radius: 0;
             cursor: pointer;
             font-family: inherit;
-            justify-content: center;
+            font-weight: 600;
+            box-shadow: none;
         }
-        .ios-btn:hover { background: rgba(0,0,0,0.04); }
-        .ios-btn.bold { font-weight: 700; }
-        .ios-btn:first-child { border-right: 1px solid rgba(60,60,67,0.22); }
+        .ios-btn:hover { background: #f1f5f9; transform: none; box-shadow: none; }
+        .ios-btn.bold { color: var(--primary); font-weight: 800; }
+        .ios-btn:first-child { border-right: 1px solid #e2e8f0; }
 
-        .status-msg {
-            font-weight: bold;
-            margin: 6px 0 0;
-            font-size: 12px;
-            color: #d9534f;
+        /* TOAST NOTIFICATION */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #0f172a;
+            color: #ffffff;
+            padding: 12px 18px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25);
+            z-index: 10000;
+            opacity: 0;
+            transform: translateY(16px);
+            pointer-events: none;
+            transition: all 0.25s ease;
         }
-        .status-msg.ok { color: #28a745; }
-
-        .empty-tp-hint {
-            padding: 12px;
-            background: #fff8e1;
-            border: 1px solid #ffe082;
-            border-radius: 6px;
-            margin-bottom: 12px;
-            font-size: 12px;
-            color: #795548;
-        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.success { background: #047857; }
+        .toast.error { background: #b91c1c; }
 
         @media print {
             .no-print { display: none !important; }
-            body { margin: 0; }
-            .table-wrapper { max-height: none; overflow: visible; border: none; }
+            body { margin: 0; padding: 0; background: #ffffff; }
+            .container { max-width: none; }
+            .paper-card {
+                box-shadow: none;
+                border: none;
+                padding: 0;
+                border-radius: 0;
+            }
+            .table-wrapper {
+                max-height: none;
+                overflow: visible;
+                border: 1px solid #000;
+                border-radius: 0;
+            }
+            table.data-table th, table.data-table td {
+                border-color: #000 !important;
+                background-color: #ffffff !important;
+                padding: 5px 4px;
+                font-size: 11px;
+            }
             table.data-table thead th,
-            table.data-table thead tr.tp-desc-row th { position: static; }
+            table.data-table thead tr.tp-desc-row th {
+                position: static;
+                background-color: #f0f0f0 !important;
+            }
+            table.data-table .col-rata { background-color: #f4f4f4 !important; color: #000 !important; }
+            table.data-table tfoot td { background-color: #f0f0f0 !important; }
             .below-kkm {
                 background-color: #ffcdd2 !important;
                 color: #b71c1c !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
+            .stats-box { background: #ffffff; border: 1px solid #000; border-radius: 4px; }
             @page { size: landscape; margin: 10mm; }
         }
     </style>
 </head>
 <body>
-
-    <div class="setup-panel no-print">
-        <div class="setup-header">
-            <h3>Rekap Pembagian TP (Tujuan Pembelajaran) Per Soal</h3>
-            <a href="inputnilaisumatif.html" class="btn-link btn-outline">← Kembali ke Input Nilai Sumatif</a>
+    <div class="container">
+        <!-- TOP HERO HEADER -->
+        <div class="topbar no-print">
+            <div class="topbar-left">
+                <div class="topbar-icon">📊</div>
+                <div>
+                    <h1>Rekap Pembagian TP Per Soal</h1>
+                    <p>Hitung otomatis nilai rata-rata setiap Tujuan Pembelajaran &amp; sinkronisasi langsung ke Google Sheet</p>
+                </div>
+            </div>
+            <div class="topbar-actions">
+                <div class="sync-badge" id="syncBadge">
+                    <span class="sync-dot loading" id="syncDot"></span>
+                    <span id="syncText">Menghubungkan...</span>
+                </div>
+                <a href="inputnilaisumatif.html" class="btn-link btn-topbar">← Input Nilai Sumatif</a>
+            </div>
         </div>
 
-        <div class="form-group">
-            <label>Sekolah & Mapel:</label>
-            <input type="text" id="sekolah" value="SDIT Hidayatut Taufiq" placeholder="Nama Sekolah" style="width: 210px;" oninput="syncHeaderLabels()">
-            <input type="text" id="mapel" list="list_mapel" style="width: 240px;" placeholder="Pilih / Ketik Mapel..." onchange="onFilterChanged()">
-            <datalist id="list_mapel"></datalist>
-        </div>
-
-        <div class="form-group">
-            <label>Kelas, Tahun & KKM:</label>
-            <select id="kelas" style="width: 110px;" onchange="muatSiswaKelas()">
-                <option value="">-- Kelas --</option>
-            </select>
-            <input type="text" id="tahun" list="list_tahun" style="width: 120px;" placeholder="Tahun Ajaran..." onchange="onFilterChanged()">
-            <datalist id="list_tahun"></datalist>
-
-            <label style="min-width: auto; margin-left: 10px;">KKM Kelas:</label>
-            <input type="number" id="kkm" value="75" min="0" max="100" step="1" style="width: 75px; font-weight: bold;" oninput="onKkmChanged()">
-            <span style="font-size: 11px; color: #555;">(Nilai di bawah KKM otomatis berwarna merah)</span>
-        </div>
-
-        <div class="form-group">
-            <label>Penandatangan (Ttd):</label>
-            <input type="text" id="input_jabatan" value="Guru Kelas" placeholder="Jabatan" style="width: 150px;" oninput="syncHeaderLabels()">
-            <input type="text" id="input_nama_guru" style="width: 230px;" placeholder="Nama Lengkap & Gelar" oninput="syncHeaderLabels()">
-            <input type="text" id="input_nip" style="width: 180px;" placeholder="NIP/NUPTK (Opsional)" oninput="syncHeaderLabels()">
-        </div>
-
-        <div class="form-group" style="margin-top: 14px;">
-            <button onclick="muatSiswaKelas()">1. Muat Siswa Kelas</button>
-            <button class="btn-success" onclick="bukaModalTambahTP()">+ Tambah TP</button>
-            <button class="btn-print" onclick="window.print()">Cetak (Print)</button>
-            <button class="btn-outline" onclick="exportCSV()">Download CSV</button>
-            <button class="btn-danger" onclick="resetSemuaTP()" style="margin-left: auto;">Reset TP Kelas Ini</button>
-        </div>
-        <p class="status-msg" id="statusMsg"></p>
-    </div>
-
-    <!-- AREA CETAK / REKAP -->
-    <div id="printArea" style="display: none;">
-        <table class="header-info">
-            <tr>
-                <td width="130">Nama Sekolah</td><td width="10">:</td><td id="lbl_sekolah">SDIT Hidayatut Taufiq</td>
-                <td width="110">Kelas</td><td width="10">:</td><td id="lbl_kelas">-</td>
-            </tr>
-            <tr>
-                <td>Mata Pelajaran</td><td>:</td><td id="lbl_mapel">-</td>
-                <td>Tahun Ajaran</td><td>:</td><td id="lbl_tahun">-</td>
-            </tr>
-            <tr>
-                <td>KKM</td><td>:</td><td id="lbl_kkm">75</td>
-                <td>Jumlah TP</td><td>:</td><td id="lbl_jml_tp">0</td>
-            </tr>
-        </table>
-
-        <div class="title">REKAP PENILAIAN PER TUJUAN PEMBELAJARAN (TP)</div>
-
-        <div id="emptyTpHint" class="empty-tp-hint no-print" style="display: none;">
-            Belum ada TP yang ditambahkan. Klik tombol <strong>+ Tambah TP</strong> di atas untuk menambahkan kolom TP 1, TP 2, dan seterusnya.
-        </div>
-
-        <div class="table-wrapper">
-            <div id="tableContainer"></div>
-        </div>
-
-        <div class="footer-area">
-            <div class="stats-box">
-                <div style="font-weight:bold; margin-bottom:10px; text-decoration:underline;">Statistik Nilai Kelas:</div>
-                <div><strong>Rata-rata Kelas:</strong> <span id="stat_rata">0</span></div>
-                <div><strong>Nilai Tertinggi:</strong> <span id="stat_tinggi">0</span> <span id="stat_nama_tinggi" style="font-style:italic;">(-)</span></div>
-                <div><strong>Nilai Terendah:</strong> <span id="stat_rendah">0</span> <span id="stat_nama_rendah" style="font-style:italic;">(-)</span></div>
-                <div><strong>Tuntas (&ge; KKM <span id="stat_kkm_val">75</span>):</strong> <span id="stat_tuntas">0</span> siswa (<span id="stat_persen_tuntas">0%</span>)</div>
-                <div><strong>Belum Tuntas (&lt; KKM):</strong> <span id="stat_belum">0</span> siswa</div>
+        <!-- PANEL PENGATURAN -->
+        <div class="setup-panel no-print">
+            <div class="setup-grid">
+                <div class="field-box">
+                    <label>Nama Sekolah</label>
+                    <input type="text" id="sekolah" value="SDIT Hidayatut Taufiq" placeholder="Nama Sekolah" oninput="syncHeaderLabels()">
+                </div>
+                <div class="field-box">
+                    <label>Mata Pelajaran</label>
+                    <input type="text" id="mapel" list="list_mapel" placeholder="Pilih / Ketik Mapel..." onchange="onFilterChanged()">
+                    <datalist id="list_mapel"></datalist>
+                </div>
+                <div class="field-box">
+                    <label>Kelas</label>
+                    <select id="kelas" onchange="muatSiswaKelas()">
+                        <option value="">-- Pilih Kelas --</option>
+                    </select>
+                </div>
+                <div class="field-box">
+                    <label>Tahun Ajaran</label>
+                    <input type="text" id="tahun" list="list_tahun" placeholder="Contoh: 2025/2026" onchange="onFilterChanged()">
+                    <datalist id="list_tahun"></datalist>
+                </div>
             </div>
 
-            <div class="signature-area">
-                <div class="date" id="lbl_tanggal">Bekasi, ......................... 202...</div>
-                <div class="role" id="lbl_jabatan">Guru Kelas</div>
-                <div class="name" id="lbl_nama_guru">( .................................................... )</div>
-                <div class="nip" id="lbl_nip">NIP/NUPTK: ..............................</div>
+            <div class="setup-grid" style="margin-bottom: 0;">
+                <div class="field-box">
+                    <label>KKM Kelas (Bisa Diedit)</label>
+                    <div class="kkm-input-wrap">
+                        <input type="number" id="kkm" value="75" min="0" max="100" step="1" oninput="onKkmChanged()">
+                        <span class="kkm-pill">&lt; KKM = Merah</span>
+                    </div>
+                </div>
+                <div class="field-box">
+                    <label>Jabatan Penandatangan</label>
+                    <input type="text" id="input_jabatan" value="Guru Kelas" placeholder="Misal: Guru Mapel" oninput="syncHeaderLabels()">
+                </div>
+                <div class="field-box">
+                    <label>Nama Guru &amp; Gelar</label>
+                    <input type="text" id="input_nama_guru" placeholder="Nama Lengkap & Gelar" oninput="syncHeaderLabels()">
+                </div>
+                <div class="field-box">
+                    <label>NIP / NUPTK (Opsional)</label>
+                    <input type="text" id="input_nip" placeholder="Kosongkan jika tidak ada" oninput="syncHeaderLabels()">
+                </div>
+            </div>
+
+            <div class="divider-soft"></div>
+
+            <div class="action-bar">
+                <div class="action-group">
+                    <button class="btn-primary" onclick="muatSiswaKelas()">🔄 1. Muat Data Kelas</button>
+                    <button class="btn-add-tp" onclick="bukaModalTambahTP()">➕ 2. Tambah TP</button>
+                    <button class="btn-save" id="btnSaveSheet" onclick="simpanKeGoogleSheet()">💾 3. Simpan ke Google Sheet</button>
+                </div>
+                <div class="action-group">
+                    <button class="btn-print" onclick="window.print()">🖨️ Cetak</button>
+                    <button class="btn-outline" onclick="exportCSV()">📥 CSV</button>
+                    <button class="btn-danger-soft" onclick="resetSemuaTP()">🗑️ Reset TP</button>
+                </div>
+            </div>
+
+            <div class="status-bar" id="statusMsg"></div>
+        </div>
+
+        <!-- KPI SUMMARY CARDS -->
+        <div id="kpiSection" class="kpi-grid no-print" style="display: none;">
+            <div class="kpi-card">
+                <div class="kpi-icon kpi-blue">📈</div>
+                <div>
+                    <div class="kpi-label">Rata-Rata Kelas</div>
+                    <div class="kpi-val" id="kpi_rata">0</div>
+                    <div class="kpi-sub" id="kpi_tp_count">0 TP dinilai</div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-icon kpi-green">🏆</div>
+                <div>
+                    <div class="kpi-label">Nilai Tertinggi</div>
+                    <div class="kpi-val" id="kpi_tinggi">0</div>
+                    <div class="kpi-sub" id="kpi_nama_tinggi">-</div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-icon kpi-amber">📉</div>
+                <div>
+                    <div class="kpi-label">Nilai Terendah</div>
+                    <div class="kpi-val" id="kpi_rendah">0</div>
+                    <div class="kpi-sub" id="kpi_nama_rendah">-</div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-icon kpi-red">🎯</div>
+                <div>
+                    <div class="kpi-label">Ketuntasan KKM</div>
+                    <div class="kpi-val" id="kpi_persen">0%</div>
+                    <div class="kpi-sub" id="kpi_tuntas_sub">0 tuntas / 0 belum</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AREA REKAP & CETAK -->
+        <div id="printArea" class="paper-card" style="display: none;">
+            <table class="header-info">
+                <tr>
+                    <td width="135">Nama Sekolah</td><td width="10">:</td><td id="lbl_sekolah">SDIT Hidayatut Taufiq</td>
+                    <td width="115">Kelas</td><td width="10">:</td><td id="lbl_kelas">-</td>
+                </tr>
+                <tr>
+                    <td>Mata Pelajaran</td><td>:</td><td id="lbl_mapel">-</td>
+                    <td>Tahun Ajaran</td><td>:</td><td id="lbl_tahun">-</td>
+                </tr>
+                <tr>
+                    <td>KKM</td><td>:</td><td id="lbl_kkm">75</td>
+                    <td>Jumlah TP</td><td>:</td><td id="lbl_jml_tp">0</td>
+                </tr>
+            </table>
+
+            <div class="title">REKAP PENILAIAN PER TUJUAN PEMBELAJARAN (TP)</div>
+
+            <div id="emptyTpHint" class="empty-tp-hint no-print" style="display: none;">
+                <span>💡</span>
+                <div>Belum ada TP yang ditambahkan. Klik tombol <strong>➕ 2. Tambah TP</strong> di atas untuk menambahkan kolom TP 1, TP 2, dan seterusnya.</div>
+            </div>
+
+            <div class="table-wrapper">
+                <div id="tableContainer"></div>
+            </div>
+
+            <div class="footer-area">
+                <div class="stats-box">
+                    <div class="stats-box-title">Statistik Nilai Kelas</div>
+                    <div><strong>Rata-rata Kelas:</strong> <span id="stat_rata">0</span></div>
+                    <div><strong>Nilai Tertinggi:</strong> <span id="stat_tinggi">0</span> <span id="stat_nama_tinggi" style="font-style:italic;">(-)</span></div>
+                    <div><strong>Nilai Terendah:</strong> <span id="stat_rendah">0</span> <span id="stat_nama_rendah" style="font-style:italic;">(-)</span></div>
+                    <div><strong>Tuntas (&ge; KKM <span id="stat_kkm_val">75</span>):</strong> <span id="stat_tuntas">0</span> siswa (<span id="stat_persen_tuntas">0%</span>)</div>
+                    <div><strong>Belum Tuntas (&lt; KKM):</strong> <span id="stat_belum">0</span> siswa</div>
+                </div>
+
+                <div class="signature-area">
+                    <div class="date" id="lbl_tanggal">Bekasi, ......................... 202...</div>
+                    <div class="role" id="lbl_jabatan">Guru Kelas</div>
+                    <div class="name" id="lbl_nama_guru">( .................................................... )</div>
+                    <div class="nip" id="lbl_nip">NIP/NUPTK: ..............................</div>
+                </div>
             </div>
         </div>
     </div>
@@ -508,11 +904,11 @@
                 </div>
 
                 <div class="modal-field">
-                    <label for="tp_jenis_ujian">Jenis Ujian (dari Input Nilai Sumatif):</label>
+                    <label for="tp_jenis_ujian">Jenis Ujian (diambil dari Input Nilai Sumatif):</label>
                     <select id="tp_jenis_ujian" onchange="onExamSelectedInModal()">
                         <option value="">-- Pilih Jenis Ujian --</option>
                     </select>
-                    <div class="modal-hint">Diambil otomatis dari riwayat ujian yang tersimpan di halaman Input Nilai Sumatif.</div>
+                    <div class="modal-hint">Daftar ini ditarik otomatis dari ujian yang sudah disimpan di halaman Input Nilai Sumatif.</div>
                 </div>
 
                 <div id="examInfoBox" class="exam-info-box" style="display: none;"></div>
@@ -520,17 +916,17 @@
                 <div class="modal-field">
                     <label for="tp_nomor_soal">Nomor Soal sesuai TP:</label>
                     <input type="text" id="tp_nomor_soal" placeholder="Contoh: 1, 11, 17, 18, 26 atau 1-5, 11" oninput="updateSoalPreview()">
-                    <div class="modal-hint">Pisahkan dengan koma (misal: <code>1,11,17,18,26</code>) atau rentang (misal: <code>1-5,11</code>).</div>
+                    <div class="modal-hint">Pisahkan dengan koma (<code>1,11,17,18,26</code>) atau rentang (<code>1-5,11</code>).</div>
                 </div>
 
                 <div id="soalPreviewBox" class="soal-preview-box" style="display: none;">
                     <div class="soal-preview-title">
                         <span>Rincian &amp; Skor Maksimal Soal:</span>
-                        <span id="previewTotalMax" style="color: #0056b3;">Maks: 0</span>
+                        <span id="previewTotalMax" style="color: #1d4ed8;">Total Skor Maks: 0</span>
                     </div>
                     <div id="soalChipGrid" class="soal-chip-grid"></div>
                     <div class="modal-hint" style="margin-top: 6px;">
-                        PG otomatis maks 1, PGK mengikuti bobot kunci, Isian &amp; Esai otomatis mendeteksi nilai tertinggi kelas (bisa diubah manual di kotak atas).
+                        PG otomatis maks 1, PGK mengikuti bobot kunci, Isian &amp; Esai otomatis mendeteksi nilai tertinggi kelas (dapat diubah manual).
                     </div>
                 </div>
             </div>
@@ -541,24 +937,65 @@
         </div>
     </div>
 
+    <!-- POPUP NOTIFIKASI -->
+    <div class="ios-overlay" id="alertModalOverlay">
+        <div class="ios-modal sm">
+            <h3 class="ios-title" id="alertTitle">Informasi</h3>
+            <div class="ios-body">
+                <p id="alertMsg" style="margin: 0; font-size: 13.5px; color: #334155;"></p>
+            </div>
+            <div class="ios-actions">
+                <button class="ios-btn bold" onclick="document.getElementById('alertModalOverlay').classList.remove('active')">Oke Siap</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toastEl"></div>
+
     <script>
         const GAS_URL = 'https://script.google.com/macros/s/AKfycby4w7PBty7uJpJh-2jOZZePkjyx5y36VsEniHchw4f44ogYQdfiIe14TKQKUfU7o36hJA/exec';
 
         let allSiswaData = [];
         let dataSiswa = [];
         let listJudulUjian = [];
-        let examCache = {}; // key: mapel|kelas|tahun|judul -> { config, kunci, dataMap, maxDetected }
-        let tpList = []; // [{ id, nama, jenisUjian, nomorSoalStr, soalNumbers, customMaxScores }]
+        let examCache = {};
+        let tpList = [];
         let editingTpIndex = -1;
         let tempCustomMax = {};
 
-        function setStatus(msg, isOk = false) {
-            const el = document.getElementById('statusMsg');
-            el.innerText = msg;
-            el.className = 'status-msg' + (isOk ? ' ok' : '');
+        function setSyncBadge(state, text) {
+            const dot = document.getElementById('syncDot');
+            dot.className = 'sync-dot' + (state === 'loading' ? ' loading' : state === 'error' ? ' error' : '');
+            document.getElementById('syncText').innerText = text;
         }
 
-        // Ambil parameter URL jika dibuka dari inputnilaisumatif.html
+        function setStatus(msg, type = '') {
+            const el = document.getElementById('statusMsg');
+            el.innerText = msg;
+            el.className = 'status-bar' + (type ? ' ' + type : '');
+        }
+
+        function showToast(msg, type = '') {
+            const t = document.getElementById('toastEl');
+            t.innerText = msg;
+            t.className = 'toast show' + (type ? ' ' + type : '');
+            setTimeout(() => { t.classList.remove('show'); }, 3200);
+        }
+
+        function showAlertModal(title, msg) {
+            document.getElementById('alertTitle').innerText = title;
+            document.getElementById('alertMsg').innerText = msg;
+            document.getElementById('alertModalOverlay').classList.add('active');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
         function applyUrlParams() {
             const params = new URLSearchParams(window.location.search);
             if (params.get('mapel')) document.getElementById('mapel').value = params.get('mapel');
@@ -569,7 +1006,9 @@
 
         window.addEventListener('DOMContentLoaded', async () => {
             const presetKelas = applyUrlParams();
-            setStatus("Memuat data siswa dan daftar jenis ujian dari server...");
+            setSyncBadge('loading', 'Memuat database...');
+            setStatus("Mengambil daftar siswa & riwayat jenis ujian dari Google Sheet...");
+
             try {
                 const [resSiswa, resOpt] = await Promise.all([
                     fetch(GAS_URL + "?action=get_siswa"),
@@ -595,67 +1034,98 @@
                     populateJenisUjianDropdown();
                 }
 
-                setStatus("Data siap. Silakan pilih Kelas, Mapel, dan Tahun Ajaran.", true);
+                setSyncBadge('ok', 'Terhubung ke Google Sheet');
+                setStatus("Siap digunakan. Pilih Kelas, Mapel, dan Tahun Ajaran untuk mulai.", 'ok');
+
                 if (document.getElementById('kelas').value) {
                     muatSiswaKelas();
                 }
             } catch (error) {
                 console.error(error);
-                setStatus("Gagal terhubung ke server. Periksa koneksi internet Anda.");
+                setSyncBadge('error', 'Koneksi terputus');
+                setStatus("Gagal terhubung ke Google Sheet. Periksa koneksi internet Anda.", 'err');
             }
         });
 
         function populateJenisUjianDropdown() {
             const sel = document.getElementById('tp_jenis_ujian');
             sel.innerHTML = '<option value="">-- Pilih Jenis Ujian --</option>';
-            listJudulUjian.forEach(j => {
-                sel.appendChild(new Option(j, j));
-            });
-        }
-
-        function escapeHtml(str) {
-            return String(str || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+            listJudulUjian.forEach(j => sel.appendChild(new Option(j, j)));
         }
 
         function getStorageKey() {
             const kls = document.getElementById('kelas').value.trim().toUpperCase();
             const mapel = document.getElementById('mapel').value.trim().toUpperCase();
             const tahun = document.getElementById('tahun').value.trim().toUpperCase();
-            return `rekap_tp_v1_${kls}_${mapel}_${tahun}`;
+            return `rekap_tp_v2_${kls}_${mapel}_${tahun}`;
         }
 
-        function saveLocalState() {
+        function saveLocalBackup() {
             const kls = document.getElementById('kelas').value;
             if (!kls) return;
-            const state = {
-                kkm: parseFloat(document.getElementById('kkm').value) || 75,
-                tpList: tpList
-            };
             try {
-                localStorage.setItem(getStorageKey(), JSON.stringify(state));
+                localStorage.setItem(getStorageKey(), JSON.stringify({
+                    kkm: parseFloat(document.getElementById('kkm').value) || 75,
+                    tpList: tpList,
+                    jabatan: document.getElementById('input_jabatan').value,
+                    nama_guru: document.getElementById('input_nama_guru').value,
+                    nip: document.getElementById('input_nip').value
+                }));
             } catch (e) {}
         }
 
-        async function loadLocalState() {
+        async function loadSavedTpData() {
+            const mapel = document.getElementById('mapel').value.trim();
+            const kelas = document.getElementById('kelas').value.trim();
+            const tahun = document.getElementById('tahun').value.trim();
+
+            // 1. Coba tarik dari Google Sheet terlebih dahulu
+            if (mapel && kelas && tahun) {
+                try {
+                    const url = `${GAS_URL}?action=get_rekap_tp&mapel=${encodeURIComponent(mapel)}&kelas=${encodeURIComponent(kelas)}&tahun=${encodeURIComponent(tahun)}`;
+                    const res = await fetch(url);
+                    const json = await res.json();
+                    if (json.status === 'success' && json.found && json.data) {
+                        const d = json.data;
+                        if (d.sekolah) document.getElementById('sekolah').value = d.sekolah;
+                        if (d.kkm !== undefined) document.getElementById('kkm').value = d.kkm;
+                        if (d.jabatan) document.getElementById('input_jabatan').value = d.jabatan;
+                        if (d.nama_guru) document.getElementById('input_nama_guru').value = d.nama_guru;
+                        if (d.nip) document.getElementById('input_nip').value = d.nip;
+                        tpList = Array.isArray(d.tp_list) ? d.tp_list : [];
+
+                        const uniqueExams = [...new Set(tpList.map(t => t.jenisUjian).filter(Boolean))];
+                        for (const judul of uniqueExams) {
+                            await fetchExamData(judul);
+                        }
+                        return 'cloud';
+                    }
+                } catch (err) {
+                    console.warn("Gagal tarik dari cloud, fallback localStorage:", err);
+                }
+            }
+
+            // 2. Fallback ke localStorage
             try {
                 const raw = localStorage.getItem(getStorageKey());
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed.kkm !== undefined) document.getElementById('kkm').value = parsed.kkm;
+                    if (parsed.jabatan) document.getElementById('input_jabatan').value = parsed.jabatan;
+                    if (parsed.nama_guru) document.getElementById('input_nama_guru').value = parsed.nama_guru;
+                    if (parsed.nip) document.getElementById('input_nip').value = parsed.nip;
                     tpList = Array.isArray(parsed.tpList) ? parsed.tpList : [];
-                    // Preload data ujian untuk semua TP yang tersimpan
+
                     const uniqueExams = [...new Set(tpList.map(t => t.jenisUjian).filter(Boolean))];
                     for (const judul of uniqueExams) {
                         await fetchExamData(judul);
                     }
-                    return;
+                    return 'local';
                 }
             } catch (e) {}
+
             tpList = [];
+            return 'new';
         }
 
         function syncHeaderLabels() {
@@ -681,14 +1151,14 @@
 
         function onKkmChanged() {
             syncHeaderLabels();
-            saveLocalState();
+            saveLocalBackup();
             renderTable();
         }
 
         async function muatSiswaKelas() {
             const kls = document.getElementById('kelas').value;
             if (!kls) {
-                alert("Silakan pilih Kelas terlebih dahulu.");
+                showAlertModal("Pilih Kelas", "Silakan pilih Kelas terlebih dahulu.");
                 return;
             }
             dataSiswa = allSiswaData.filter(s => (s.kelas || '').toLowerCase() === kls.toLowerCase());
@@ -696,15 +1166,26 @@
                 dataSiswa = [{ nama: "Belum ada data siswa di kelas ini" }];
             }
 
-            setStatus(`Memuat data kelas ${kls}...`);
-            await loadLocalState();
+            setSyncBadge('loading', 'Memuat data kelas...');
+            setStatus(`Memuat siswa kelas ${kls} dan memeriksa data TP tersimpan...`);
+
+            const source = await loadSavedTpData();
             syncHeaderLabels();
+            document.getElementById('kpiSection').style.display = 'grid';
             document.getElementById('printArea').style.display = 'block';
             renderTable();
-            setStatus(`Menampilkan ${dataSiswa.length} siswa kelas ${kls}.`, true);
+
+            setSyncBadge('ok', 'Terhubung ke Google Sheet');
+            if (source === 'cloud') {
+                setStatus(`Berhasil memuat ${dataSiswa.length} siswa kelas ${kls} beserta ${tpList.length} TP dari Google Sheet.`, 'ok');
+                showToast("Data TP dimuat dari Google Sheet", "success");
+            } else if (source === 'local') {
+                setStatus(`Menampilkan ${dataSiswa.length} siswa kelas ${kls} (draft lokal: ${tpList.length} TP). Klik Simpan untuk unggah ke Google Sheet.`, 'ok');
+            } else {
+                setStatus(`Menampilkan ${dataSiswa.length} siswa kelas ${kls}. Klik "+ Tambah TP" untuk mulai membuat rekap.`, 'ok');
+            }
         }
 
-        // Ambil data ujian dari GAS (dengan cache)
         async function fetchExamData(judul) {
             const mapel = document.getElementById('mapel').value.trim();
             const kelas = document.getElementById('kelas').value.trim();
@@ -739,7 +1220,6 @@
             const configIsian = sampleAns.isian ? sampleAns.isian.length : 0;
             const configEsai = sampleAns.esai ? sampleAns.esai.length : 0;
 
-            // Deteksi nilai maksimal aktual untuk Isian & Esai dari data kelas
             const maxIsianDetected = new Array(configIsian).fill(0);
             const maxEsaiDetected = new Array(configEsai).fill(0);
             const dataMap = {};
@@ -776,7 +1256,6 @@
             return examObj;
         }
 
-        // Parse input nomor soal seperti "1, 11, 17-18, 26" -> [1, 11, 17, 18, 26]
         function parseSoalNumbers(str) {
             const result = [];
             const seen = new Set();
@@ -801,12 +1280,9 @@
             return result;
         }
 
-        // Mendapatkan info tipe & default skor maks untuk nomor soal q (1-based)
         function getQuestionMeta(examObj, q) {
             const { pg, pgk, isian, esai } = examObj.config;
-            if (q >= 1 && q <= pg) {
-                return { type: 'PG', idx: q - 1, defaultMax: 1 };
-            }
+            if (q >= 1 && q <= pg) return { type: 'PG', idx: q - 1, defaultMax: 1 };
             if (q > pg && q <= pg + pgk) {
                 const idx = q - pg - 1;
                 const kMax = parseFloat(examObj.kunci.max_pgk[idx]);
@@ -825,7 +1301,6 @@
             return { type: 'INVALID', idx: -1, defaultMax: 0 };
         }
 
-        // Hitung skor siswa pada 1 TP
         function hitungSkorSiswaTP(siswaNama, tp) {
             const mapel = document.getElementById('mapel').value.trim();
             const kelas = document.getElementById('kelas').value.trim();
@@ -854,15 +1329,11 @@
                 if (meta.type === 'PG') {
                     const sAns = String((ans.pg && ans.pg[meta.idx]) || '').trim().toUpperCase();
                     const key = String((examObj.kunci.pg && examObj.kunci.pg[meta.idx]) || '').trim().toUpperCase();
-                    if (sAns !== '' && key !== '' && sAns === key) {
-                        earned = maxScore; // default 1
-                    }
+                    if (sAns !== '' && key !== '' && sAns === key) earned = maxScore;
                 } else if (meta.type === 'PGK') {
                     const sAns = String((ans.pgk && ans.pgk[meta.idx]) || '').toUpperCase().replace(/\s/g, '').split('').sort().join('');
                     const key = String((examObj.kunci.pgk && examObj.kunci.pgk[meta.idx]) || '').toUpperCase().replace(/\s/g, '').split('').sort().join('');
-                    if (sAns !== '' && key !== '' && sAns === key) {
-                        earned = maxScore; // default bobot PGK (misal 2)
-                    }
+                    if (sAns !== '' && key !== '' && sAns === key) earned = maxScore;
                 } else if (meta.type === 'ISIAN') {
                     earned = parseFloat(ans.isian && ans.isian[meta.idx]) || 0;
                 } else if (meta.type === 'ESAI') {
@@ -879,7 +1350,7 @@
                 nilai,
                 earned: totalEarned,
                 max: totalMax,
-                detail: `${detailParts.join(' | ')} => Total ${totalEarned}/${totalMax} = ${formatAngka(nilai)}`
+                detail: `${detailParts.join(' | ')} => ${totalEarned}/${totalMax} = ${formatAngka(nilai)}`
             };
         }
 
@@ -888,14 +1359,13 @@
             return Number.isInteger(num) ? String(num) : (Math.round(num * 10) / 10).toFixed(1).replace(/\.0$/, '');
         }
 
-        // MODAL TAMBAH / EDIT TP
         function bukaModalTambahTP(editIdx = -1) {
             if (!document.getElementById('kelas').value) {
-                alert("Pilih Kelas terlebih dahulu sebelum menambah TP!");
+                showAlertModal("Kelas Belum Dipilih", "Pilih Kelas terlebih dahulu sebelum menambah TP.");
                 return;
             }
             if (!document.getElementById('mapel').value.trim() || !document.getElementById('tahun').value.trim()) {
-                alert("Harap isi Mata Pelajaran dan Tahun Ajaran terlebih dahulu agar data nilai ujian dapat ditarik dengan tepat.");
+                showAlertModal("Lengkapi Filter", "Harap isi Mata Pelajaran dan Tahun Ajaran terlebih dahulu agar data nilai ujian dapat ditarik dengan tepat.");
                 return;
             }
 
@@ -917,7 +1387,6 @@
             } else {
                 titleEl.innerText = `Tambah TP ${tpList.length + 1}`;
                 namaEl.value = '';
-                // Default pilih jenis ujian terakhir jika sudah pernah pilih
                 ujianEl.value = tpList.length > 0 ? tpList[tpList.length - 1].jenisUjian : '';
                 soalEl.value = '';
             }
@@ -929,7 +1398,7 @@
                 document.getElementById('examInfoBox').style.display = 'none';
                 document.getElementById('soalPreviewBox').style.display = 'none';
             }
-            namaEl.focus();
+            setTimeout(() => namaEl.focus(), 100);
         }
 
         function tutupModalTP() {
@@ -947,7 +1416,7 @@
             }
 
             infoBox.style.display = 'block';
-            infoBox.innerText = "⏳ Mengambil data soal & nilai ujian dari server...";
+            infoBox.innerText = "⏳ Mengambil data soal & nilai ujian dari Google Sheet...";
 
             try {
                 const examObj = await fetchExamData(judul);
@@ -1000,7 +1469,7 @@
                     chip.className = 'soal-chip';
                     chip.innerHTML = `
                         <span><strong>No.${q}</strong> (${meta.type})</span>
-                        <input type="number" min="0.5" step="0.5" value="${val}" data-q="${q}" oninput="onCustomMaxChange(${q}, this.value)" title="Skor maksimal soal No.${q}">
+                        <input type="number" min="0.5" step="0.5" value="${val}" oninput="onCustomMaxChange(${q}, this.value)" title="Skor maksimal soal No.${q}">
                     `;
                 }
                 chipGrid.appendChild(chip);
@@ -1011,17 +1480,13 @@
 
         function onCustomMaxChange(q, val) {
             const num = parseFloat(val);
-            if (!isNaN(num) && num > 0) {
-                tempCustomMax[q] = num;
-            }
+            if (!isNaN(num) && num > 0) tempCustomMax[q] = num;
             const judul = document.getElementById('tp_jenis_ujian').value;
             const mapel = document.getElementById('mapel').value.trim();
             const kelas = document.getElementById('kelas').value.trim();
             const tahun = document.getElementById('tahun').value.trim();
             const examObj = examCache[`${mapel}|${kelas}|${tahun}|${judul}`];
-            if (examObj) {
-                recalcPreviewMax(examObj, parseSoalNumbers(document.getElementById('tp_nomor_soal').value));
-            }
+            if (examObj) recalcPreviewMax(examObj, parseSoalNumbers(document.getElementById('tp_nomor_soal').value));
         }
 
         function recalcPreviewMax(examObj, nums) {
@@ -1041,10 +1506,10 @@
             const jenisUjian = document.getElementById('tp_jenis_ujian').value;
             const nomorSoalStr = document.getElementById('tp_nomor_soal').value.trim();
 
-            if (!nama) return alert("Harap isi Nama TP terlebih dahulu!");
-            if (!jenisUjian) return alert("Harap pilih Jenis Ujian!");
+            if (!nama) return showAlertModal("Nama TP Kosong", "Harap isi Nama TP terlebih dahulu.");
+            if (!jenisUjian) return showAlertModal("Jenis Ujian Kosong", "Harap pilih Jenis Ujian terlebih dahulu.");
             const soalNumbers = parseSoalNumbers(nomorSoalStr);
-            if (soalNumbers.length === 0) return alert("Harap masukkan minimal 1 Nomor Soal yang valid (contoh: 1,11,17,18,26)!");
+            if (soalNumbers.length === 0) return showAlertModal("Nomor Soal Kosong", "Masukkan minimal 1 nomor soal yang valid (misal: 1,11,17,18,26).");
 
             const btn = document.getElementById('btnSimpanTP');
             btn.disabled = true;
@@ -1061,18 +1526,16 @@
                     customMaxScores: { ...tempCustomMax }
                 };
 
-                if (editingTpIndex >= 0) {
-                    tpList[editingTpIndex] = tpObj;
-                } else {
-                    tpList.push(tpObj);
-                }
+                if (editingTpIndex >= 0) tpList[editingTpIndex] = tpObj;
+                else tpList.push(tpObj);
 
                 tutupModalTP();
                 syncHeaderLabels();
-                saveLocalState();
+                saveLocalBackup();
                 renderTable();
+                showToast(editingTpIndex >= 0 ? "TP berhasil diperbarui" : "TP baru berhasil ditambahkan", "success");
             } catch (e) {
-                alert("Gagal memuat data ujian: " + e.message);
+                showAlertModal("Gagal Memuat Ujian", e.message);
             } finally {
                 btn.disabled = false;
                 btn.innerText = "Oke";
@@ -1083,8 +1546,9 @@
             if (!confirm(`Hapus kolom TP ${idx + 1} (${tpList[idx].nama})?`)) return;
             tpList.splice(idx, 1);
             syncHeaderLabels();
-            saveLocalState();
+            saveLocalBackup();
             renderTable();
+            showToast("Kolom TP dihapus");
         }
 
         function resetSemuaTP() {
@@ -1092,18 +1556,16 @@
             if (!confirm("Hapus semua kolom TP untuk kelas, mapel, dan tahun ajaran ini?")) return;
             tpList = [];
             syncHeaderLabels();
-            saveLocalState();
+            saveLocalBackup();
             renderTable();
+            showToast("Semua TP direset");
         }
 
-        // RENDER TABEL REKAP + STATISTIK
         function renderTable() {
             const kkm = parseFloat(document.getElementById('kkm').value) || 0;
-            document.getElementById('emptyTpHint').style.display = tpList.length === 0 ? 'block' : 'none';
+            document.getElementById('emptyTpHint').style.display = tpList.length === 0 ? 'flex' : 'none';
 
             let html = `<table class="data-table" id="tabelRekapTP"><thead>`;
-
-            // Baris Header 1: NO | NAMA SISWA | TP 1 | TP 2 | ... | RATA-RATA
             html += `<tr>
                 <th rowspan="2" class="col-no">NO</th>
                 <th rowspan="2" class="col-nama">NAMA SISWA</th>`;
@@ -1119,8 +1581,6 @@
             });
 
             html += `<th rowspan="2" class="col-rata">NILAI<br>RATA-RATA</th></tr>`;
-
-            // Baris Header 2: Nama TP di bawah TP 1, TP 2, dst
             html += `<tr class="tp-desc-row">`;
             tpList.forEach(tp => {
                 html += `<th>
@@ -1130,7 +1590,6 @@
             });
             html += `</tr></thead><tbody>`;
 
-            // Akumulasi untuk statistik & rata-rata per TP
             const tpSums = new Array(tpList.length).fill(0);
             const tpCounts = new Array(tpList.length).fill(0);
             const studentAverages = [];
@@ -1140,9 +1599,7 @@
                     <td class="col-no">${sIdx + 1}</td>
                     <td class="col-nama">${escapeHtml(siswa.nama)}</td>`;
 
-                let sumTP = 0;
-                let validTP = 0;
-
+                let sumTP = 0, validTP = 0;
                 tpList.forEach((tp, tpIdx) => {
                     const res = hitungSkorSiswaTP(siswa.nama, tp);
                     if (res.nilai === null) {
@@ -1171,10 +1628,9 @@
 
             html += `</tbody>`;
 
-            // Baris footer tabel: Rata-rata per TP
             if (tpList.length > 0) {
                 html += `<tfoot><tr>
-                    <td colspan="2" style="text-align:right; padding-right:10px;">RATA-RATA PER TP</td>`;
+                    <td colspan="2" style="text-align:right; padding-right:12px;">RATA-RATA PER TP</td>`;
                 tpList.forEach((_, idx) => {
                     const avgTp = tpCounts[idx] > 0 ? tpSums[idx] / tpCounts[idx] : null;
                     html += `<td>${formatAngka(avgTp)}</td>`;
@@ -1187,22 +1643,24 @@
 
             html += `</table>`;
             document.getElementById('tableContainer').innerHTML = html;
-
             hitungStatistikKelas(studentAverages, kkm);
         }
 
         function hitungStatistikKelas(studentAverages, kkm) {
             document.getElementById('stat_kkm_val').innerText = kkm;
+            document.getElementById('kpi_tp_count').innerText = `${tpList.length} TP dinilai`;
 
             if (studentAverages.length === 0) {
-                document.getElementById('stat_rata').innerText = '0';
-                document.getElementById('stat_tinggi').innerText = '0';
-                document.getElementById('stat_rendah').innerText = '0';
+                ['stat_rata', 'stat_tinggi', 'stat_rendah', 'stat_tuntas', 'stat_belum', 'kpi_rata', 'kpi_tinggi', 'kpi_rendah'].forEach(id => {
+                    document.getElementById(id).innerText = '0';
+                });
                 document.getElementById('stat_nama_tinggi').innerText = '(-)';
                 document.getElementById('stat_nama_rendah').innerText = '(-)';
-                document.getElementById('stat_tuntas').innerText = '0';
                 document.getElementById('stat_persen_tuntas').innerText = '0%';
-                document.getElementById('stat_belum').innerText = '0';
+                document.getElementById('kpi_nama_tinggi').innerText = '-';
+                document.getElementById('kpi_nama_rendah').innerText = '-';
+                document.getElementById('kpi_persen').innerText = '0%';
+                document.getElementById('kpi_tuntas_sub').innerText = '0 tuntas / 0 belum';
                 return;
             }
 
@@ -1232,10 +1690,104 @@
             document.getElementById('stat_tuntas').innerText = tuntas;
             document.getElementById('stat_persen_tuntas').innerText = `${persenTuntas}%`;
             document.getElementById('stat_belum').innerText = belum;
+
+            // Update KPI Cards
+            document.getElementById('kpi_rata').innerText = formatAngka(rata);
+            document.getElementById('kpi_tinggi').innerText = formatAngka(tertinggi);
+            document.getElementById('kpi_rendah').innerText = formatAngka(terendah);
+            document.getElementById('kpi_nama_tinggi').innerText = namaTinggi.join(', ');
+            document.getElementById('kpi_nama_rendah').innerText = namaRendah.join(', ');
+            document.getElementById('kpi_persen').innerText = `${persenTuntas}%`;
+            document.getElementById('kpi_tuntas_sub').innerText = `${tuntas} tuntas / ${belum} belum`;
+        }
+
+        // === SIMPAN KE GOOGLE SHEET ===
+        async function simpanKeGoogleSheet() {
+            const kelas = document.getElementById('kelas').value.trim();
+            const mapel = document.getElementById('mapel').value.trim();
+            const tahun = document.getElementById('tahun').value.trim();
+
+            if (!kelas || !mapel || !tahun) {
+                showAlertModal("Data Belum Lengkap", "Pastikan Kelas, Mata Pelajaran, dan Tahun Ajaran sudah diisi sebelum menyimpan.");
+                return;
+            }
+            if (tpList.length === 0) {
+                showAlertModal("TP Masih Kosong", "Tambahkan minimal 1 TP terlebih dahulu sebelum menyimpan ke Google Sheet.");
+                return;
+            }
+
+            const btn = document.getElementById('btnSaveSheet');
+            const originalText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = "⏳ Menyimpan...";
+            setSyncBadge('loading', 'Menyimpan ke Sheet...');
+            setStatus("Mengirim data rekap TP ke Google Sheet...");
+
+            // Susun data nilai siswa untuk disimpan
+            const rekapSiswa = dataSiswa.map(siswa => {
+                let sum = 0, cnt = 0;
+                const nilaiTp = tpList.map(tp => {
+                    const res = hitungSkorSiswaTP(siswa.nama, tp);
+                    if (res.nilai !== null) {
+                        sum += res.nilai;
+                        cnt++;
+                        return parseFloat(formatAngka(res.nilai));
+                    }
+                    return null;
+                });
+                const rataRata = cnt > 0 ? parseFloat(formatAngka(sum / cnt)) : null;
+                return {
+                    nama: siswa.nama,
+                    nilai_tp: nilaiTp,
+                    rata_rata: rataRata
+                };
+            });
+
+            const payload = {
+                action: "simpan_rekap_tp",
+                info: {
+                    sekolah: document.getElementById('sekolah').value.trim(),
+                    mapel: mapel,
+                    kelas: kelas,
+                    tahun: tahun,
+                    kkm: parseFloat(document.getElementById('kkm').value) || 75,
+                    jabatan: document.getElementById('input_jabatan').value.trim() || "Guru Kelas",
+                    nama_guru: document.getElementById('input_nama_guru').value.trim(),
+                    nip: document.getElementById('input_nip').value.trim()
+                },
+                tp_list: tpList,
+                rekap_siswa: rekapSiswa
+            };
+
+            try {
+                const response = await fetch(GAS_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    saveLocalBackup();
+                    setSyncBadge('ok', 'Tersimpan di Sheet');
+                    setStatus(result.message || "Data Rekap TP berhasil disimpan ke Google Sheet.", 'ok');
+                    showAlertModal("Berhasil Disimpan ✅", "Rekap pembagian TP dan nilai siswa telah tersimpan di Google Sheet (tab 'Database Rekap TP' dan 'Rekap TP Nilai Siswa').");
+                } else {
+                    setSyncBadge('error', 'Gagal menyimpan');
+                    setStatus("Gagal menyimpan: " + (result.message || "Kesalahan tidak diketahui"), 'err');
+                    showAlertModal("Gagal Menyimpan", result.message || "Terjadi kesalahan di server Google Apps Script.");
+                }
+            } catch (err) {
+                setSyncBadge('error', 'Koneksi gagal');
+                setStatus("Gagal menghubungi server Google Apps Script.", 'err');
+                showAlertModal("Gagal Koneksi", "Pastikan koneksi internet stabil dan Code.gs terbaru sudah di-deploy sebagai versi baru.");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
         }
 
         function exportCSV() {
-            if (dataSiswa.length === 0) return alert("Belum ada data untuk diunduh.");
+            if (dataSiswa.length === 0) return showAlertModal("Data Kosong", "Belum ada data untuk diunduh.");
             const rows = [];
             const header1 = ['NO', 'NAMA SISWA', ...tpList.map((tp, i) => `TP ${i + 1}: ${tp.nama}`), 'NILAI RATA-RATA'];
             rows.push(header1);

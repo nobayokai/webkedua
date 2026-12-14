@@ -5,18 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rekap Nilai Sumatif (Smart Mode)</title>
     <style>
-        :root { --header-bg: #f0f0f0; --header-color: #000000; --body-color: #000000; --col-bg: #ffffff; --bg-benar: #c8e6c9; --bg-salah: #ffcdd2; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; margin: 20px; color: var(--body-color); user-select: none; } 
-        .setup-panel { background: #f4f4f4; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ddd; }
-        .setup-panel h3 { margin-top: 0; border-bottom: 1px solid #ccc; padding-bottom: 10px; }
+        :root { --header-bg: #e2e8f0; --header-color: #0f172a; --body-color: #0f172a; --col-bg: #ffffff; --bg-benar: #c8e6c9; --bg-salah: #ffcdd2; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; margin: 20px; color: var(--body-color); background: #f1f5f9; user-select: none; } 
+        .setup-panel { background: #ffffff; padding: 18px 20px; border-radius: 14px; margin-bottom: 20px; border: 1px solid #e2e8f0; box-shadow: 0 4px 16px rgba(15,23,42,0.06); }
+        .setup-panel h3 { margin-top: 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; color: #1e3a8a; font-size: 16px; }
         .form-group { margin-bottom: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-        .form-group label { font-weight: bold; width: 140px; }
-        input[type="text"], input[type="number"], select { padding: 6px; border: 1px solid #ccc; border-radius: 4px; }
-        button { padding: 8px 15px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.2s; }
-        button:hover { background: #0056b3; }
-        .btn-success { background: #28a745; } .btn-success:hover { background: #218838; }
-        .btn-print { background: #6c757d; } .btn-print:hover { background: #5a6268; }
+        .form-group label { font-weight: bold; width: 140px; color: #334155; }
+        input[type="text"], input[type="number"], select { padding: 7px 10px; border: 1.5px solid #cbd5e1; border-radius: 7px; background: #fff; }
+        button { padding: 9px 15px; background: #2563eb; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        button:hover { background: #1d4ed8; }
+        .btn-success { background: #059669; } .btn-success:hover { background: #047857; }
+        .btn-print { background: #475569; } .btn-print:hover { background: #334155; }
+        .btn-tp { background: linear-gradient(135deg, #7c3aed, #6d28d9); } .btn-tp:hover { opacity: 0.92; }
 
+        #printArea { background: #ffffff; padding: 20px; border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 4px 16px rgba(15,23,42,0.06); }
         .header-info { width: 100%; margin-bottom: 20px; }
         .header-info td { padding: 3px; font-weight: bold; font-size: 14px; }
         .title { text-align: center; font-size: 16px; font-weight: bold; margin: 20px 0; text-transform: uppercase; }
@@ -44,7 +46,7 @@
         .bg-salah { background-color: var(--bg-salah) !important; color: #000 !important; }
 
         .footer-area { display: flex; justify-content: space-between; font-size: 13px; margin-top: 20px; }
-        .stats-box { border: 1px solid #000; padding: 15px; border-radius: 5px; min-width: 300px; }
+        .stats-box { border: 1px solid #000; padding: 15px; border-radius: 8px; min-width: 300px; }
         .stats-box div { margin-bottom: 8px; }
         
         .signature-area { width: 250px; text-align: center; margin-right: 20px; font-size: 13px; display: flex; flex-direction: column; justify-content: flex-end; }
@@ -55,7 +57,7 @@
         /* ======== TAMPILAN POPUP iOS ======== */
         .ios-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); backdrop-filter: blur(4px); display: flex; justify-content: center; align-items: center; z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
         .ios-overlay.active { opacity: 1; pointer-events: auto; }
-        .ios-modal { background: rgba(255,255,255,0.9); backdrop-filter: blur(20px); border-radius: 14px; width: 300px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transform: scale(0.9); transition: transform 0.3s ease; overflow: hidden; }
+        .ios-modal { background: rgba(255,255,255,0.95); backdrop-filter: blur(20px); border-radius: 14px; width: 300px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transform: scale(0.9); transition: transform 0.3s ease; overflow: hidden; }
         .ios-overlay.active .ios-modal { transform: scale(1); }
         .ios-title { font-weight: 600; font-size: 17px; padding: 20px 16px 5px; margin: 0; }
         .ios-msg { font-size: 13px; padding: 5px 16px 15px; color: #333; margin: 0; line-height: 1.3; }
@@ -71,7 +73,8 @@
         .ios-btn:first-child { border-right: 1px solid rgba(60,60,67,0.29); }
 
         @media print {
-            .no-print { display: none !important; } body { margin: 0; }
+            .no-print { display: none !important; } body { margin: 0; background: #fff; }
+            #printArea { box-shadow: none; border: none; padding: 0; }
             .table-wrapper { max-height: none; overflow: visible; border: none; }
             table.data-table thead th, table.data-table thead tr.kunci-row td { position: static; } 
             .answer-input, .score-input, .pgk-settings input { border: none !important; }
@@ -83,17 +86,17 @@
 <body>
 
     <div class="setup-panel no-print">
-        <h3>Pengaturan Lembar Penilaian</h3>
+        <h3>Pengaturan Lembar Penilaian Sumatif</h3>
         <div class="form-group">
-            <label>Sekolah & Mapel:</label> 
+            <label>Sekolah &amp; Mapel:</label> 
             <input type="text" id="sekolah" value="SDIT Hidayatut Taufiq" placeholder="Nama Sekolah">
             <input type="text" id="mapel" list="list_mapel" style="width: 250px;" placeholder="Ketik Mapel (Otomatis dari DB)...">
             <datalist id="list_mapel"></datalist>
         </div>
         <div class="form-group">
-            <label>Kelas & Tahun:</label> 
-            <select id="kelas" style="width: 80px;"></select>
-            <input type="text" id="tahun" list="list_tahun" style="width: 100px;" placeholder="Tahun Ajaran...">
+            <label>Kelas &amp; Tahun:</label> 
+            <select id="kelas" style="width: 85px;"></select>
+            <input type="text" id="tahun" list="list_tahun" style="width: 110px;" placeholder="Tahun Ajaran...">
             <datalist id="list_tahun"></datalist>
             
             <label style="width:auto; margin-left:10px;">Judul Ujian:</label> 
@@ -107,9 +110,10 @@
         </div>
         
         <div class="form-group" style="margin-top:15px;">
-            <button onclick="fetchSiswaAndGenerate()">1. Buat Tabel & Ambil Data</button>
+            <button onclick="fetchSiswaAndGenerate()">1. Buat Tabel &amp; Ambil Data</button>
             <button class="btn-print" onclick="window.print()">2. Cetak (Print)</button>
             <button class="btn-success" onclick="simpanKeSpreadsheet()">3. Simpan (Smart Sync)</button>
+            <button type="button" class="btn-tp" onclick="bukaHalamanTP()">4. Pembagian TP Per Soal →</button>
         </div>
         <p style="color:red; font-weight:bold; margin:0;" id="statusMsg"></p>
     </div>
@@ -181,6 +185,16 @@
         let savedKunci = { pg: [], pgk: [], max_pgk: [] };
         let isSelecting = false, startR = null, startC = null, endR = null, endC = null;
         let configPG = 0, configPGK = 0, configIsian = 0, configEsai = 0;
+
+        function bukaHalamanTP() {
+            const params = new URLSearchParams({
+                sekolah: document.getElementById('sekolah').value || '',
+                kelas: document.getElementById('kelas').value || '',
+                mapel: document.getElementById('mapel').value || '',
+                tahun: document.getElementById('tahun').value || ''
+            });
+            window.location.href = 'rekap_tp.html?' + params.toString();
+        }
 
         function showCustomPopup(title, message, confirmText, onConfirm) {
             document.getElementById('iosTitle').innerText = title;
@@ -290,7 +304,6 @@
             document.getElementById('lbl_tahun').innerText = document.getElementById('tahun').value;
             document.getElementById('lbl_judul').innerText = document.getElementById('jenis_ujian').value;
             
-            // Set Tanda Tangan Guru
             document.getElementById('lbl_jabatan').innerText = document.getElementById('input_jabatan').value || "Guru Kelas";
             let namaGuru = document.getElementById('input_nama_guru').value;
             document.getElementById('lbl_nama_guru').innerText = namaGuru ? namaGuru : "( .................................................... )";
