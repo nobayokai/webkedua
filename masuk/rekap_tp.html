@@ -277,7 +277,7 @@
         .btn-absensi { background: linear-gradient(135deg, #0d9488, #0f766e); color: #ffffff; }
         .pill-absensi { background: #ccfbf1; color: #0f766e; }
         th.col-absensi-head { background-color: #ccfbf1 !important; color: #134e4a !important; }
-        th.col-absensi-sub { background-color: #f0fdfa !important; color: #115e59 !important; min-width: 118px; }
+        th.col-absensi-sub { background-color: #f0fdfa !important; color: #115e59 !important; min-width: 118px; border-right: 1px solid #94a3b8 !important; }
         td.col-absensi-cell { background-color: #f0fdfa; }
         .absen-range-row {
             display: grid;
@@ -573,7 +573,8 @@
             background-color: #ffffff;
             position: relative;
         }
-        table.data-table th:last-child, table.data-table td:last-child {
+        table.data-table thead tr:first-child th:last-child,
+        table.data-table tbody td:last-child {
             border-right: none;
         }
         table.data-table thead th {
@@ -623,7 +624,7 @@
             color: #1e3a8a;
             min-width: 88px;
         }
-        table.data-table tfoot td {
+        table.data-table tbody tr.summary-row td {
             background-color: #e2e8f0 !important;
             font-weight: 800;
             color: #0f172a;
@@ -1017,8 +1018,10 @@
                 position: static;
                 background-color: #f0f0f0 !important;
             }
+            th.col-absensi-sub { border-right: 1px solid #000 !important; }
+            table.data-table tr { break-inside: avoid; page-break-inside: avoid; }
             table.data-table .col-rata { background-color: #f4f4f4 !important; color: #000 !important; }
-            table.data-table tfoot td { background-color: #f0f0f0 !important; }
+            table.data-table tbody tr.summary-row td { background-color: #f0f0f0 !important; }
             .tp-score-input {
                 border: none !important;
                 background: transparent !important;
@@ -1100,16 +1103,31 @@
                     </div>
                 </div>
                 <div class="field-box">
+                    <label>Pembulatan Nilai</label>
+                    <select id="pembulatan" onchange="onPembulatanChanged()">
+                        <option value="0">Tanpa Koma (Bilangan Bulat)</option>
+                        <option value="1" selected>1 Angka di Belakang Koma</option>
+                        <option value="2">2 Angka di Belakang Koma</option>
+                    </select>
+                </div>
+                <div class="field-box">
+                    <label>Tempat &amp; Tanggal Cetak</label>
+                    <div style="display: flex; gap: 6px;">
+                        <input type="text" id="input_tempat_cetak" value="Bekasi" placeholder="Kota" style="max-width: 95px;" oninput="syncHeaderLabels(); saveLocalBackup(false);">
+                        <input type="date" id="input_tanggal_cetak" onchange="syncHeaderLabels(); saveLocalBackup(false);">
+                    </div>
+                </div>
+                <div class="field-box">
                     <label>Jabatan Penandatangan</label>
-                    <input type="text" id="input_jabatan" value="Guru Kelas" placeholder="Misal: Guru Mapel" oninput="syncHeaderLabels()">
+                    <input type="text" id="input_jabatan" value="Guru Kelas" placeholder="Misal: Guru Mapel" oninput="syncHeaderLabels(); saveLocalBackup(false);">
                 </div>
                 <div class="field-box">
                     <label>Nama Guru &amp; Gelar</label>
-                    <input type="text" id="input_nama_guru" placeholder="Nama Lengkap & Gelar" oninput="syncHeaderLabels()">
+                    <input type="text" id="input_nama_guru" placeholder="Nama Lengkap & Gelar" oninput="syncHeaderLabels(); saveLocalBackup(false);">
                 </div>
                 <div class="field-box">
                     <label>NIP / NUPTK (Opsional)</label>
-                    <input type="text" id="input_nip" placeholder="Kosongkan jika tidak ada" oninput="syncHeaderLabels()">
+                    <input type="text" id="input_nip" placeholder="Kosongkan jika tidak ada" oninput="syncHeaderLabels(); saveLocalBackup(false);">
                 </div>
             </div>
 
@@ -1222,7 +1240,7 @@
                     <div class="date" id="lbl_tanggal">Bekasi, ......................... 202...</div>
                     <div class="role" id="lbl_jabatan">Guru Kelas</div>
                     <div class="name" id="lbl_nama_guru">( .................................................... )</div>
-                    <div class="nip" id="lbl_nip">NIP/NUPTK: ..............................</div>
+                    <div class="nip" id="lbl_nip" style="display: none;"></div>
                 </div>
             </div>
         </div>
@@ -1349,7 +1367,7 @@
 
                 <label class="checkbox-row">
                     <input type="checkbox" id="abs_include_avg" checked>
-                    <span>Sertakan Nilai Absensi ke dalam perhitungan Nilai Rata-Rata</span>
+                    <span>Sertakan Nilai Absensi ke dalam perhitungan Nilai Rapor</span>
                 </label>
 
                 <div id="abs_preview_box" class="absen-preview-box">
@@ -1612,6 +1630,9 @@
                 localStorage.setItem(getStorageKey(smt), JSON.stringify({
                     semester: smt,
                     kkm: parseFloat(document.getElementById('kkm').value) || 75,
+                    pembulatan: document.getElementById('pembulatan').value,
+                    tempat_cetak: document.getElementById('input_tempat_cetak').value,
+                    tanggal_cetak: document.getElementById('input_tanggal_cetak').value,
                     tpList: tpList,
                     absensiConfig: absensiConfig,
                     jabatan: document.getElementById('input_jabatan').value,
@@ -1678,7 +1699,16 @@
                         if (d.kkm !== undefined) document.getElementById('kkm').value = d.kkm;
                         if (d.jabatan) document.getElementById('input_jabatan').value = d.jabatan;
                         if (d.nama_guru) document.getElementById('input_nama_guru').value = d.nama_guru;
-                        if (d.nip) document.getElementById('input_nip').value = d.nip;
+                        document.getElementById('input_nip').value = d.nip || '';
+                        try {
+                            const localRaw = localStorage.getItem(getStorageKey(semester || d.semester || ''));
+                            if (localRaw) {
+                                const lp = JSON.parse(localRaw);
+                                if (lp.pembulatan !== undefined) document.getElementById('pembulatan').value = String(lp.pembulatan);
+                                if (lp.tempat_cetak !== undefined) document.getElementById('input_tempat_cetak').value = lp.tempat_cetak;
+                                if (lp.tanggal_cetak !== undefined) document.getElementById('input_tanggal_cetak').value = lp.tanggal_cetak;
+                            }
+                        } catch (e) {}
 
                         // Jika user membuka tanpa memilih semester, dan cloud punya label semester pada baris tersebut, otomatis sesuaikan dropdown
                         if (!semester && d.semester) {
@@ -1720,9 +1750,12 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed.kkm !== undefined) document.getElementById('kkm').value = parsed.kkm;
+                    if (parsed.pembulatan !== undefined) document.getElementById('pembulatan').value = String(parsed.pembulatan);
+                    if (parsed.tempat_cetak !== undefined) document.getElementById('input_tempat_cetak').value = parsed.tempat_cetak;
+                    if (parsed.tanggal_cetak !== undefined) document.getElementById('input_tanggal_cetak').value = parsed.tanggal_cetak;
                     if (parsed.jabatan) document.getElementById('input_jabatan').value = parsed.jabatan;
                     if (parsed.nama_guru) document.getElementById('input_nama_guru').value = parsed.nama_guru;
-                    if (parsed.nip) document.getElementById('input_nip').value = parsed.nip;
+                    document.getElementById('input_nip').value = parsed.nip || '';
 
                     if (!semester && parsed.semester) {
                         const normLocalSmt = normalizeSemesterValue(parsed.semester);
@@ -1757,6 +1790,17 @@
             return 'new';
         }
 
+        function formatTanggalIndonesia(isoDate) {
+            if (!isoDate) return '';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            const y = parseInt(parts[0], 10);
+            const m = parseInt(parts[1], 10) - 1;
+            const d = parseInt(parts[2], 10);
+            if (isNaN(y) || m < 0 || m > 11 || isNaN(d)) return isoDate;
+            return `${d} ${NAMA_BULAN_ID[m]} ${y}`;
+        }
+
         function syncHeaderLabels() {
             document.getElementById('lbl_sekolah').innerText = document.getElementById('sekolah').value || '-';
             document.getElementById('lbl_mapel').innerText = document.getElementById('mapel').value || '-';
@@ -1766,11 +1810,24 @@
             document.getElementById('lbl_kkm').innerText = document.getElementById('kkm').value || '75';
             document.getElementById('lbl_jml_tp').innerText = tpList.length;
 
+            const tempat = (document.getElementById('input_tempat_cetak').value || '').trim();
+            const tglVal = document.getElementById('input_tanggal_cetak').value;
+            const tglText = tglVal ? formatTanggalIndonesia(tglVal) : '......................... 202...';
+            document.getElementById('lbl_tanggal').innerText = tempat ? `${tempat}, ${tglText}` : tglText;
+
             document.getElementById('lbl_jabatan').innerText = document.getElementById('input_jabatan').value || 'Guru Kelas';
             const namaGuru = document.getElementById('input_nama_guru').value.trim();
             document.getElementById('lbl_nama_guru').innerText = namaGuru ? namaGuru : '( .................................................... )';
+
             const nip = document.getElementById('input_nip').value.trim();
-            document.getElementById('lbl_nip').innerText = nip ? `NIP/NUPTK: ${nip}` : 'NIP/NUPTK: ..............................';
+            const lblNip = document.getElementById('lbl_nip');
+            if (nip) {
+                lblNip.style.display = 'block';
+                lblNip.innerText = `NIP/NUPTK: ${nip}`;
+            } else {
+                lblNip.style.display = 'none';
+                lblNip.innerText = '';
+            }
         }
 
         async function onFilterChanged() {
@@ -2073,9 +2130,30 @@
             };
         }
 
+        function getDecimalPlaces() {
+            const el = document.getElementById('pembulatan');
+            const val = el ? parseInt(el.value, 10) : 1;
+            return [0, 1, 2].includes(val) ? val : 1;
+        }
+
+        function roundNilai(num) {
+            if (num === null || num === undefined || isNaN(num)) return null;
+            const dec = getDecimalPlaces();
+            const factor = Math.pow(10, dec);
+            return Math.round((num + Number.EPSILON) * factor) / factor;
+        }
+
         function formatAngka(num) {
-            if (num === null || num === undefined || isNaN(num)) return '-';
-            return Number.isInteger(num) ? String(num) : (Math.round(num * 10) / 10).toFixed(1).replace(/\.0$/, '');
+            const rounded = roundNilai(num);
+            if (rounded === null) return '-';
+            const dec = getDecimalPlaces();
+            if (dec === 0) return String(Math.round(rounded));
+            return rounded.toFixed(dec).replace(/(\.\d*[1-9])0+$|\.0+$/, '$1');
+        }
+
+        function onPembulatanChanged() {
+            saveLocalBackup(false);
+            renderTable();
         }
 
         // === MODAL TAMBAH / EDIT TP ===
@@ -2568,7 +2646,7 @@
                 </th>`;
             }
 
-            html += `<th rowspan="2" class="col-rata">NILAI<br>RATA-RATA</th></tr>`;
+            html += `<th rowspan="2" class="col-rata">NILAI<br>RAPOR</th></tr>`;
             html += `<tr class="tp-desc-row">`;
             tpList.forEach(tp => {
                 if (tp.mode === 'manual') {
@@ -2626,7 +2704,7 @@
                     }
 
                     html += `<td id="cell_${sIdx}_${tpIdx}" class="${clsList.join(' ')}" title="${escapeHtml(res.detail)}">
-                        <input type="number" step="0.1" min="0" max="100"
+                        <input type="number" step="any" min="0" max="100"
                             class="tp-score-input"
                             data-s="${sIdx}" data-tp="${tpIdx}"
                             value="${valStr}"
@@ -2656,7 +2734,7 @@
                     }
 
                     html += `<td id="cell_abs_${sIdx}" class="${clsList.join(' ')}" title="${escapeHtml(absRes.detail)}">
-                        <input type="number" step="0.1" min="0" max="100"
+                        <input type="number" step="any" min="0" max="100"
                             class="tp-score-input"
                             data-s="${sIdx}" data-tp="absensi"
                             value="${absValStr}"
@@ -2679,11 +2757,9 @@
                 html += `</tr>`;
             });
 
-            html += `</tbody>`;
-
             if (hasAnyColumn) {
-                html += `<tfoot><tr>
-                    <td colspan="2" style="text-align:right; padding-right:12px;">RATA-RATA PER KOLOM</td>`;
+                html += `<tr class="summary-row">
+                    <td colspan="2" style="text-align:right; padding-right:12px;">Nilai Rata-Rata Tujuan Pembelajaran</td>`;
                 tpList.forEach((_, idx) => {
                     const avgTp = tpCounts[idx] > 0 ? tpSums[idx] / tpCounts[idx] : null;
                     html += `<td id="tfoot_tp_${idx}">${formatAngka(avgTp)}</td>`;
@@ -2695,8 +2771,10 @@
                 const grandAvg = studentAverages.length > 0
                     ? studentAverages.reduce((a, b) => a + b.avg, 0) / studentAverages.length
                     : null;
-                html += `<td id="tfoot_grand_avg">${formatAngka(grandAvg)}</td></tr></tfoot>`;
+                html += `<td id="tfoot_grand_avg">${formatAngka(grandAvg)}</td></tr>`;
             }
+
+            html += `</tbody>`;
 
             html += `</table>`;
             document.getElementById('tableContainer').innerHTML = html;
@@ -2882,7 +2960,7 @@
             if (absensiConfig) {
                 header1.push(`NILAI ABSENSI (${formatRentangBulanAbsensi(absensiConfig)})`);
             }
-            header1.push('NILAI RATA-RATA');
+            header1.push('NILAI RAPOR');
             rows.push(header1);
 
             dataSiswa.forEach((siswa, idx) => {
