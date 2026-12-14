@@ -135,9 +135,45 @@
         }
         .setup-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
             gap: 14px;
             margin-bottom: 16px;
+        }
+        .legacy-notice-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 11px 15px;
+            background: #eff6ff;
+            border: 1.5px solid #93c5fd;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            font-size: 12px;
+            color: #1e3a8a;
+            line-height: 1.45;
+        }
+        .legacy-notice-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .btn-legacy-quick {
+            background: #2563eb;
+            color: #ffffff;
+            border: none;
+            border-radius: 7px;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: none;
+        }
+        .btn-legacy-quick:hover {
+            background: #1d4ed8;
+            transform: none;
+            box-shadow: none;
         }
         .field-box {
             display: flex;
@@ -1045,6 +1081,14 @@
                     <input type="text" id="tahun" list="list_tahun" placeholder="Contoh: 2025/2026" onchange="onFilterChanged()">
                     <datalist id="list_tahun"></datalist>
                 </div>
+                <div class="field-box">
+                    <label>Semester</label>
+                    <select id="semester" onchange="onSemesterChanged()">
+                        <option value="">-- Pilih Semester (Semua / Lama) --</option>
+                        <option value="1 (Ganjil)">1 (Ganjil)</option>
+                        <option value="2 (Genap)">2 (Genap)</option>
+                    </select>
+                </div>
             </div>
 
             <div class="setup-grid" style="margin-bottom: 0;">
@@ -1138,12 +1182,14 @@
                     <td>Tahun Ajaran</td><td>:</td><td id="lbl_tahun">-</td>
                 </tr>
                 <tr>
-                    <td>KKM</td><td>:</td><td id="lbl_kkm">75</td>
-                    <td>Jumlah TP</td><td>:</td><td id="lbl_jml_tp">0</td>
+                    <td>Semester</td><td>:</td><td id="lbl_semester">-</td>
+                    <td>KKM / Jml TP</td><td>:</td><td><span id="lbl_kkm">75</span> &nbsp;|&nbsp; <span id="lbl_jml_tp">0</span> TP</td>
                 </tr>
             </table>
 
             <div class="title">REKAP PENILAIAN PER TUJUAN PEMBELAJARAN (TP)</div>
+
+            <div id="legacyNoticeBanner" class="legacy-notice-banner no-print" style="display: none;"></div>
 
             <div id="editTipBanner" class="edit-tip-banner no-print" style="display: none;">
                 <div>✏️ <strong>Tips:</strong> Klik langsung angka di sel TP mana saja untuk mengedit nilai (mendukung <strong>Paste dari Excel</strong> &amp; tombol <strong>Enter / Panah</strong>). Pada TP Otomatis, kosongkan sel untuk mengembalikan nilai asli.</div>
@@ -1400,6 +1446,9 @@
         let tempCustomMax = {};
         let absensiConfig = null; // { startMonth, startYear, endMonth, endYear, customMaxDays, includeInAverage, manualOverrides }
         let rawAbsensiCache = null; // array dari ?action=get_rekap_absensi
+        let lastAppliedSemester = '';
+        let hasUnsavedChanges = false;
+        let isLegacyDataLoaded = false;
         const NAMA_BULAN_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
         const NAMA_BULAN_SHORT = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
@@ -1436,11 +1485,29 @@
                 .replace(/"/g, '&quot;');
         }
 
+        function normalizeSemesterValue(val) {
+            const raw = String(val || '').trim().toLowerCase();
+            if (!raw) return '';
+            if (raw === '1' || raw === 'ganjil' || raw === 'i' || raw.includes('1') || raw.includes('ganjil')) {
+                return '1 (Ganjil)';
+            }
+            if (raw === '2' || raw === 'genap' || raw === 'ii' || raw.includes('2') || raw.includes('genap')) {
+                return '2 (Genap)';
+            }
+            return String(val || '').trim();
+        }
+
         function applyUrlParams() {
             const params = new URLSearchParams(window.location.search);
             if (params.get('mapel')) document.getElementById('mapel').value = params.get('mapel');
             if (params.get('tahun')) document.getElementById('tahun').value = params.get('tahun');
             if (params.get('sekolah')) document.getElementById('sekolah').value = params.get('sekolah');
+            const smtParam = params.get('semester') || params.get('smt');
+            if (smtParam) {
+                const normSmt = normalizeSemesterValue(smtParam);
+                document.getElementById('semester').value = normSmt;
+                lastAppliedSemester = normSmt;
+            }
             return params.get('kelas') || '';
         }
 
@@ -1493,11 +1560,20 @@
             listJudulUjian.forEach(j => sel.appendChild(new Option(j, j)));
         }
 
-        function getStorageKey() {
+        function getLegacyStorageKey() {
             const kls = document.getElementById('kelas').value.trim().toUpperCase();
             const mapel = document.getElementById('mapel').value.trim().toUpperCase();
             const tahun = document.getElementById('tahun').value.trim().toUpperCase();
             return `rekap_tp_v2_${kls}_${mapel}_${tahun}`;
+        }
+
+        function getStorageKey(semesterOverride = null) {
+            const kls = document.getElementById('kelas').value.trim().toUpperCase();
+            const mapel = document.getElementById('mapel').value.trim().toUpperCase();
+            const tahun = document.getElementById('tahun').value.trim().toUpperCase();
+            const smtVal = semesterOverride !== null ? semesterOverride : document.getElementById('semester').value.trim();
+            const smtKey = normalizeSemesterValue(smtVal).toUpperCase() || 'DEFAULT';
+            return `rekap_tp_v3_${kls}_${mapel}_${tahun}_${smtKey}`;
         }
 
         function normalizeTpList(list) {
@@ -1527,11 +1603,14 @@
             };
         }
 
-        function saveLocalBackup() {
+        function saveLocalBackup(markDirty = true) {
+            if (markDirty) hasUnsavedChanges = true;
             const kls = document.getElementById('kelas').value;
             if (!kls) return;
+            const smt = document.getElementById('semester').value.trim();
             try {
-                localStorage.setItem(getStorageKey(), JSON.stringify({
+                localStorage.setItem(getStorageKey(smt), JSON.stringify({
+                    semester: smt,
                     kkm: parseFloat(document.getElementById('kkm').value) || 75,
                     tpList: tpList,
                     absensiConfig: absensiConfig,
@@ -1539,17 +1618,58 @@
                     nama_guru: document.getElementById('input_nama_guru').value,
                     nip: document.getElementById('input_nip').value
                 }));
+                // Jika user sudah memilih semester spesifik, bersihkan draft legacy tanpa semester agar tidak bentrok dengan semester lain
+                if (smt) {
+                    localStorage.removeItem(getLegacyStorageKey());
+                }
             } catch (e) {}
+        }
+
+        function updateLegacyBanner() {
+            const banner = document.getElementById('legacyNoticeBanner');
+            if (!banner) return;
+            if (!isLegacyDataLoaded || (tpList.length === 0 && !absensiConfig)) {
+                banner.style.display = 'none';
+                return;
+            }
+            const smt = document.getElementById('semester').value.trim();
+            banner.style.display = 'flex';
+            if (!smt) {
+                banner.innerHTML = `
+                    <div>📌 <strong>Data Lama Ditemukan:</strong> Data ini diisi sebelum kolom <em>Semester</em> ditambahkan. Pilih semesternya agar tidak tertimpa saat mengisi semester berikutnya:</div>
+                    <div class="legacy-notice-actions">
+                        <button type="button" class="btn-legacy-quick" onclick="tetapkanSemesterDataLama('1 (Ganjil)')">Tetapkan Semester 1 (Ganjil)</button>
+                        <button type="button" class="btn-legacy-quick" onclick="tetapkanSemesterDataLama('2 (Genap)')">Tetapkan Semester 2 (Genap)</button>
+                    </div>
+                `;
+            } else {
+                banner.innerHTML = `
+                    <div>📌 <strong>Penyesuaian Data Lama:</strong> Data yang sebelumnya tersimpan tanpa semester telah dimuat &amp; disesuaikan ke <strong>${escapeHtml(smt)}</strong>. Klik <strong>💾 3. Simpan ke Google Sheet</strong> untuk memperbarui label semesternya.</div>
+                `;
+            }
+        }
+
+        function tetapkanSemesterDataLama(targetSmt) {
+            document.getElementById('semester').value = targetSmt;
+            lastAppliedSemester = targetSmt;
+            syncHeaderLabels();
+            saveLocalBackup(true);
+            updateLegacyBanner();
+            setStatus(`Data lama disesuaikan ke ${targetSmt}. Klik "Simpan ke Google Sheet" untuk menyimpan permanen.`, 'ok');
+            showToast(`Disesuaikan ke ${targetSmt}`, "success");
         }
 
         async function loadSavedTpData() {
             const mapel = document.getElementById('mapel').value.trim();
             const kelas = document.getElementById('kelas').value.trim();
             const tahun = document.getElementById('tahun').value.trim();
+            const semester = document.getElementById('semester').value.trim();
+
+            isLegacyDataLoaded = false;
 
             if (mapel && kelas && tahun) {
                 try {
-                    const url = `${GAS_URL}?action=get_rekap_tp&mapel=${encodeURIComponent(mapel)}&kelas=${encodeURIComponent(kelas)}&tahun=${encodeURIComponent(tahun)}`;
+                    const url = `${GAS_URL}?action=get_rekap_tp&mapel=${encodeURIComponent(mapel)}&kelas=${encodeURIComponent(kelas)}&tahun=${encodeURIComponent(tahun)}&semester=${encodeURIComponent(semester)}`;
                     const res = await fetch(url);
                     const json = await res.json();
                     if (json.status === 'success' && json.found && json.data) {
@@ -1559,6 +1679,15 @@
                         if (d.jabatan) document.getElementById('input_jabatan').value = d.jabatan;
                         if (d.nama_guru) document.getElementById('input_nama_guru').value = d.nama_guru;
                         if (d.nip) document.getElementById('input_nip').value = d.nip;
+
+                        // Jika user membuka tanpa memilih semester, dan cloud punya label semester pada baris tersebut, otomatis sesuaikan dropdown
+                        if (!semester && d.semester) {
+                            const normCloudSmt = normalizeSemesterValue(d.semester);
+                            document.getElementById('semester').value = normCloudSmt;
+                            lastAppliedSemester = normCloudSmt;
+                        }
+
+                        isLegacyDataLoaded = !!json.is_legacy_unassigned || !d.semester;
 
                         const rawList = Array.isArray(d.tp_list) ? d.tp_list : [];
                         const foundAbs = rawList.find(t => t && (t.mode === 'absensi' || t.isAbsensi));
@@ -1572,21 +1701,36 @@
                         if (absensiConfig) {
                             await fetchAbsensiData(false);
                         }
-                        return 'cloud';
+                        hasUnsavedChanges = false;
+                        return isLegacyDataLoaded ? 'cloud_legacy' : 'cloud';
                     }
                 } catch (err) {
                     console.warn("Gagal tarik dari cloud, fallback localStorage:", err);
                 }
             }
 
+            // Cek localStorage key baru (dengan semester), lalu fallback ke legacy key (tanpa semester)
             try {
-                const raw = localStorage.getItem(getStorageKey());
+                let raw = localStorage.getItem(getStorageKey(semester));
+                let fromLegacyLocal = false;
+                if (!raw) {
+                    raw = localStorage.getItem(getLegacyStorageKey());
+                    if (raw) fromLegacyLocal = true;
+                }
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed.kkm !== undefined) document.getElementById('kkm').value = parsed.kkm;
                     if (parsed.jabatan) document.getElementById('input_jabatan').value = parsed.jabatan;
                     if (parsed.nama_guru) document.getElementById('input_nama_guru').value = parsed.nama_guru;
                     if (parsed.nip) document.getElementById('input_nip').value = parsed.nip;
+
+                    if (!semester && parsed.semester) {
+                        const normLocalSmt = normalizeSemesterValue(parsed.semester);
+                        document.getElementById('semester').value = normLocalSmt;
+                        lastAppliedSemester = normLocalSmt;
+                    }
+
+                    isLegacyDataLoaded = fromLegacyLocal || !parsed.semester;
 
                     const rawList = Array.isArray(parsed.tpList) ? parsed.tpList : [];
                     const foundAbsInList = rawList.find(t => t && (t.mode === 'absensi' || t.isAbsensi));
@@ -1602,12 +1746,14 @@
                     if (absensiConfig) {
                         await fetchAbsensiData(false);
                     }
-                    return 'local';
+                    hasUnsavedChanges = false;
+                    return isLegacyDataLoaded ? 'local_legacy' : 'local';
                 }
             } catch (e) {}
 
             tpList = [];
             absensiConfig = null;
+            hasUnsavedChanges = false;
             return 'new';
         }
 
@@ -1616,6 +1762,7 @@
             document.getElementById('lbl_mapel').innerText = document.getElementById('mapel').value || '-';
             document.getElementById('lbl_kelas').innerText = document.getElementById('kelas').value || '-';
             document.getElementById('lbl_tahun').innerText = document.getElementById('tahun').value || '-';
+            document.getElementById('lbl_semester').innerText = document.getElementById('semester').value || '-';
             document.getElementById('lbl_kkm').innerText = document.getElementById('kkm').value || '75';
             document.getElementById('lbl_jml_tp').innerText = tpList.length;
 
@@ -1630,6 +1777,50 @@
             if (document.getElementById('kelas').value) {
                 await muatSiswaKelas();
             }
+        }
+
+        async function onSemesterChanged() {
+            const newSmt = document.getElementById('semester').value.trim();
+            const prevSmt = lastAppliedSemester;
+            syncHeaderLabels();
+
+            if (!document.getElementById('kelas').value) {
+                lastAppliedSemester = newSmt;
+                return;
+            }
+
+            const hasExistingScreenData = tpList.length > 0 || absensiConfig !== null;
+
+            // Kasus 1: Guru sudah terlanjur mengisi/memuat data dulu sebelum memilih Semester (prevSmt masih kosong)
+            if (prevSmt === '' && newSmt !== '' && hasExistingScreenData) {
+                lastAppliedSemester = newSmt;
+                isLegacyDataLoaded = true;
+                saveLocalBackup(true);
+                updateLegacyBanner();
+                setStatus(`Data yang sudah diisi otomatis disesuaikan ke ${newSmt}. Klik "Simpan ke Google Sheet" untuk menyimpan permanen.`, 'ok');
+                showToast(`Data disesuaikan ke ${newSmt}`, "success");
+                return;
+            }
+
+            // Kasus 2: Guru berpindah semester saat ada perubahan yang belum disimpan ke Google Sheet
+            if (prevSmt !== '' && newSmt !== prevSmt && hasUnsavedChanges && hasExistingScreenData) {
+                const lanjut = confirm(
+                    `Anda memiliki perubahan yang belum disimpan pada ${prevSmt}.
+
+` +
+                    `• Klik OK untuk beralih ke ${newSmt || 'Tanpa Filter Semester'} dan memuat data semester tersebut.
+` +
+                    `• Klik Batal untuk tetap di ${prevSmt} dan simpan data terlebih dahulu.`
+                );
+                if (!lanjut) {
+                    document.getElementById('semester').value = prevSmt;
+                    syncHeaderLabels();
+                    return;
+                }
+            }
+
+            lastAppliedSemester = newSmt;
+            await muatSiswaKelas();
         }
 
         function onKkmChanged() {
@@ -1649,23 +1840,30 @@
                 dataSiswa = [{ nama: "Belum ada data siswa di kelas ini" }];
             }
 
+            lastAppliedSemester = document.getElementById('semester').value.trim();
             setSyncBadge('loading', 'Memuat data kelas...');
             setStatus(`Memuat siswa kelas ${kls} dan memeriksa data TP tersimpan...`);
 
             const source = await loadSavedTpData();
+            lastAppliedSemester = document.getElementById('semester').value.trim();
             syncHeaderLabels();
+            updateLegacyBanner();
             document.getElementById('kpiSection').style.display = 'grid';
             document.getElementById('printArea').style.display = 'block';
             renderTable();
 
+            const smtLabel = lastAppliedSemester ? ` (${lastAppliedSemester})` : '';
             setSyncBadge('ok', 'Terhubung ke Google Sheet');
             if (source === 'cloud') {
-                setStatus(`Berhasil memuat ${dataSiswa.length} siswa kelas ${kls} beserta ${tpList.length} TP dari Google Sheet.`, 'ok');
+                setStatus(`Berhasil memuat ${dataSiswa.length} siswa kelas ${kls}${smtLabel} beserta ${tpList.length} TP dari Google Sheet.`, 'ok');
                 showToast("Data TP dimuat dari Google Sheet", "success");
-            } else if (source === 'local') {
-                setStatus(`Menampilkan ${dataSiswa.length} siswa kelas ${kls} (draft lokal: ${tpList.length} TP). Klik Simpan untuk unggah ke Google Sheet.`, 'ok');
+            } else if (source === 'cloud_legacy') {
+                setStatus(`Data lama (tanpa semester) untuk kelas ${kls} berhasil dimuat & disesuaikan${smtLabel}. Klik "Simpan ke Google Sheet" untuk memperbarui label semesternya.`, 'ok');
+                showToast("Data lama berhasil dimuat & disesuaikan", "success");
+            } else if (source === 'local' || source === 'local_legacy') {
+                setStatus(`Menampilkan ${dataSiswa.length} siswa kelas ${kls}${smtLabel} (draft lokal: ${tpList.length} TP). Klik Simpan untuk unggah ke Google Sheet.`, 'ok');
             } else {
-                setStatus(`Menampilkan ${dataSiswa.length} siswa kelas ${kls}. Klik "+ Tambah TP" untuk mulai membuat rekap.`, 'ok');
+                setStatus(`Menampilkan ${dataSiswa.length} siswa kelas ${kls}${smtLabel}. Klik "+ Tambah TP" untuk mulai membuat rekap.`, 'ok');
             }
         }
 
@@ -2624,6 +2822,8 @@
                 };
             });
 
+            const semester = document.getElementById('semester').value.trim();
+
             const payload = {
                 action: "simpan_rekap_tp",
                 info: {
@@ -2631,6 +2831,7 @@
                     mapel: mapel,
                     kelas: kelas,
                     tahun: tahun,
+                    semester: semester,
                     kkm: parseFloat(document.getElementById('kkm').value) || 75,
                     jabatan: document.getElementById('input_jabatan').value.trim() || "Guru Kelas",
                     nama_guru: document.getElementById('input_nama_guru').value.trim(),
@@ -2648,10 +2849,16 @@
                 const result = await response.json();
 
                 if (result.status === 'success') {
-                    saveLocalBackup();
+                    hasUnsavedChanges = false;
+                    if (semester) {
+                        isLegacyDataLoaded = false;
+                        updateLegacyBanner();
+                    }
+                    saveLocalBackup(false);
                     setSyncBadge('ok', 'Tersimpan di Sheet');
                     setStatus(result.message || "Data Rekap TP berhasil disimpan ke Google Sheet.", 'ok');
-                    showAlertModal("Berhasil Disimpan ✅", "Rekap pembagian TP (termasuk Nilai Absensi, TP manual & nilai yang diedit) telah tersimpan di Google Sheet.");
+                    const smtInfo = semester ? ` (${semester})` : '';
+                    showAlertModal("Berhasil Disimpan ✅", `Rekap pembagian TP${smtInfo} telah tersimpan di Google Sheet.`);
                 } else {
                     setSyncBadge('error', 'Gagal menyimpan');
                     setStatus("Gagal menyimpan: " + (result.message || "Kesalahan tidak diketahui"), 'err');
@@ -2704,8 +2911,9 @@
             const a = document.createElement('a');
             const kls = document.getElementById('kelas').value || 'kelas';
             const mapel = document.getElementById('mapel').value || 'mapel';
+            const smt = document.getElementById('semester').value.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
             a.href = url;
-            a.download = `Rekap_TP_${kls}_${mapel}.csv`.replace(/\s+/g, '_');
+            a.download = `Rekap_TP_${kls}_${mapel}${smt ? '_' + smt : ''}.csv`.replace(/\s+/g, '_');
             a.click();
             URL.revokeObjectURL(url);
         }
@@ -3055,8 +3263,10 @@
                 document.getElementById('btnResetOverrideAbsen').style.display = ovCount > 0 ? 'inline-flex' : 'none';
                 document.getElementById('btnHapusAbsensiModal').style.display = 'inline-flex';
             } else {
+                const smtVal = document.getElementById('semester').value.trim();
                 const nowM = new Date().getMonth();
-                if (nowM >= 6) {
+                const isSem1 = smtVal === '1 (Ganjil)' ? true : (smtVal === '2 (Genap)' ? false : (nowM >= 6));
+                if (isSem1) {
                     document.getElementById('abs_bln_awal').value = 6; // Juli
                     document.getElementById('abs_thn_awal').value = yrs.y1;
                     document.getElementById('abs_bln_akhir').value = 11; // Desember
