@@ -238,6 +238,36 @@
         .btn-primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
         .btn-add-tp { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
         .btn-perbaikan { background: linear-gradient(135deg, #f59e0b, #d97706); color: #ffffff; }
+        .btn-absensi { background: linear-gradient(135deg, #0d9488, #0f766e); color: #ffffff; }
+        .pill-absensi { background: #ccfbf1; color: #0f766e; }
+        th.col-absensi-head { background-color: #ccfbf1 !important; color: #134e4a !important; }
+        th.col-absensi-sub { background-color: #f0fdfa !important; color: #115e59 !important; min-width: 118px; }
+        td.col-absensi-cell { background-color: #f0fdfa; }
+        .absen-range-row {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 8px;
+        }
+        .absen-preview-box {
+            background: #f0fdfa;
+            border: 1px solid #99f6e4;
+            border-radius: 10px;
+            padding: 11px 13px;
+            font-size: 12px;
+            color: #115e59;
+            line-height: 1.55;
+            margin-top: 8px;
+        }
+        .absen-preview-box.warn {
+            background: #fffbeb;
+            border-color: #fde68a;
+            color: #92400e;
+        }
+        .absen-preview-box.err {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #991b1b;
+        }
         .btn-undo-soft {
             background: #fffbeb;
             color: #b45309;
@@ -1045,6 +1075,7 @@
                 <div class="action-group">
                     <button class="btn-primary" onclick="muatSiswaKelas()">🔄 1. Muat Data Kelas</button>
                     <button class="btn-add-tp" onclick="bukaModalTambahTP()">➕ 2. Tambah TP</button>
+                    <button class="btn-absensi" id="btnInputAbsensi" onclick="bukaModalAbsensi()">📅 Input Nilai Absensi Siswa</button>
                     <button class="btn-perbaikan" onclick="bukaModalPerbaikanTP()">✨ Generate Perbaikan Nilai TP</button>
                     <button class="btn-undo-soft" id="btnUndoPerbaikan" style="display: none;" onclick="undoPerbaikanTerakhir()">↩️ Batalkan Perbaikan</button>
                     <button class="btn-save" id="btnSaveSheet" onclick="simpanKeGoogleSheet()">💾 3. Simpan ke Google Sheet</button>
@@ -1228,6 +1259,71 @@
         </div>
     </div>
 
+    <!-- POPUP INPUT NILAI ABSENSI SISWA -->
+    <div class="ios-overlay" id="absensiModalOverlay">
+        <div class="ios-modal">
+            <h3 class="ios-title">📅 Input Nilai Absensi Siswa</h3>
+            <div class="ios-body">
+                <div class="modal-field">
+                    <label>Dari Bulan &amp; Tahun:</label>
+                    <div class="absen-range-row">
+                        <select id="abs_bln_awal" onchange="updatePreviewAbsensi()">
+                            <option value="0">Januari</option><option value="1">Februari</option><option value="2">Maret</option>
+                            <option value="3">April</option><option value="4">Mei</option><option value="5">Juni</option>
+                            <option value="6">Juli</option><option value="7">Agustus</option><option value="8">September</option>
+                            <option value="9">Oktober</option><option value="10">November</option><option value="11">Desember</option>
+                        </select>
+                        <input type="number" id="abs_thn_awal" min="2020" max="2040" oninput="updatePreviewAbsensi()">
+                    </div>
+                </div>
+
+                <div class="modal-field">
+                    <label>Sampai Bulan &amp; Tahun:</label>
+                    <div class="absen-range-row">
+                        <select id="abs_bln_akhir" onchange="updatePreviewAbsensi()">
+                            <option value="0">Januari</option><option value="1">Februari</option><option value="2">Maret</option>
+                            <option value="3">April</option><option value="4">Mei</option><option value="5">Juni</option>
+                            <option value="6">Juli</option><option value="7">Agustus</option><option value="8">September</option>
+                            <option value="9">Oktober</option><option value="10">November</option><option value="11">Desember</option>
+                        </select>
+                        <input type="number" id="abs_thn_akhir" min="2020" max="2040" oninput="updatePreviewAbsensi()">
+                    </div>
+                    <div class="preset-row">
+                        <button type="button" class="preset-pill" onclick="terapkanPresetAbsenSem(1)">Semester 1 (Jul–Des)</button>
+                        <button type="button" class="preset-pill" onclick="terapkanPresetAbsenSem(2)">Semester 2 (Jan–Jun)</button>
+                        <button type="button" class="preset-pill" onclick="refreshDataAbsensiModal()">🔄 Muat Ulang Data Absensi</button>
+                    </div>
+                </div>
+
+                <div class="modal-field">
+                    <label for="abs_max_manual">Jumlah Maksimal Kehadiran (Opsional):</label>
+                    <input type="number" id="abs_max_manual" min="1" step="1" placeholder="Kosongkan = Otomatis sesuai jumlah hari absensi tercatat" oninput="updatePreviewAbsensi()">
+                    <div class="modal-hint">Rumus: <code>(Jumlah Hadir Siswa / Jumlah Maksimal Kehadiran) × 100</code>. Status <strong>Izin</strong> &amp; <strong>Alpa</strong> tidak dihitung hadir.</div>
+                </div>
+
+                <label class="checkbox-row">
+                    <input type="checkbox" id="abs_include_avg" checked>
+                    <span>Sertakan Nilai Absensi ke dalam perhitungan Nilai Rata-Rata</span>
+                </label>
+
+                <div id="abs_preview_box" class="absen-preview-box">
+                    ⏳ Memuat data absensi dari Google Sheet...
+                </div>
+
+                <button type="button" id="btnResetOverrideAbsen" class="btn-amber-soft" style="display: none;" onclick="resetOverrideAbsensi()">
+                    ↺ Kembalikan Nilai Absensi Editan Manual ke Hitungan Otomatis
+                </button>
+                <button type="button" id="btnHapusAbsensiModal" class="btn-danger-soft" style="display: none; width: 100%; margin-top: 8px; padding: 7px 10px; font-size: 12px;" onclick="hapusKolomAbsensi()">
+                    🗑️ Hapus Kolom Nilai Absensi
+                </button>
+            </div>
+            <div class="ios-actions">
+                <button class="ios-btn" onclick="tutupModalAbsensi()">Batal</button>
+                <button class="ios-btn bold" id="btnTerapkanAbsensi" onclick="simpanKonfigurasiAbsensi()">Terapkan Nilai Absensi</button>
+            </div>
+        </div>
+    </div>
+
     <!-- POPUP GENERATE PERBAIKAN NILAI TP -->
     <div class="ios-overlay" id="perbaikanModalOverlay">
         <div class="ios-modal">
@@ -1302,6 +1398,10 @@
         let editingTpIndex = -1;
         let currentModalMode = 'otomatis';
         let tempCustomMax = {};
+        let absensiConfig = null; // { startMonth, startYear, endMonth, endYear, customMaxDays, includeInAverage, manualOverrides }
+        let rawAbsensiCache = null; // array dari ?action=get_rekap_absensi
+        const NAMA_BULAN_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        const NAMA_BULAN_SHORT = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
         function setSyncBadge(state, text) {
             const dot = document.getElementById('syncDot');
@@ -1414,6 +1514,19 @@
             }));
         }
 
+        function normalizeAbsensiConfig(cfg) {
+            if (!cfg || typeof cfg !== 'object') return null;
+            return {
+                startMonth: Number.isInteger(cfg.startMonth) ? cfg.startMonth : parseInt(cfg.startMonth, 10) || 0,
+                startYear: parseInt(cfg.startYear, 10) || new Date().getFullYear(),
+                endMonth: Number.isInteger(cfg.endMonth) ? cfg.endMonth : parseInt(cfg.endMonth, 10) || 0,
+                endYear: parseInt(cfg.endYear, 10) || new Date().getFullYear(),
+                customMaxDays: cfg.customMaxDays ? parseInt(cfg.customMaxDays, 10) : null,
+                includeInAverage: cfg.includeInAverage !== false,
+                manualOverrides: cfg.manualOverrides && typeof cfg.manualOverrides === 'object' ? cfg.manualOverrides : {}
+            };
+        }
+
         function saveLocalBackup() {
             const kls = document.getElementById('kelas').value;
             if (!kls) return;
@@ -1421,6 +1534,7 @@
                 localStorage.setItem(getStorageKey(), JSON.stringify({
                     kkm: parseFloat(document.getElementById('kkm').value) || 75,
                     tpList: tpList,
+                    absensiConfig: absensiConfig,
                     jabatan: document.getElementById('input_jabatan').value,
                     nama_guru: document.getElementById('input_nama_guru').value,
                     nip: document.getElementById('input_nip').value
@@ -1445,11 +1559,18 @@
                         if (d.jabatan) document.getElementById('input_jabatan').value = d.jabatan;
                         if (d.nama_guru) document.getElementById('input_nama_guru').value = d.nama_guru;
                         if (d.nip) document.getElementById('input_nip').value = d.nip;
-                        tpList = normalizeTpList(d.tp_list);
+
+                        const rawList = Array.isArray(d.tp_list) ? d.tp_list : [];
+                        const foundAbs = rawList.find(t => t && (t.mode === 'absensi' || t.isAbsensi));
+                        absensiConfig = foundAbs ? normalizeAbsensiConfig(foundAbs) : null;
+                        tpList = normalizeTpList(rawList.filter(t => !(t && (t.mode === 'absensi' || t.isAbsensi))));
 
                         const uniqueExams = [...new Set(tpList.filter(t => t.mode !== 'manual' && t.jenisUjian).map(t => t.jenisUjian))];
                         for (const judul of uniqueExams) {
                             await fetchExamData(judul);
+                        }
+                        if (absensiConfig) {
+                            await fetchAbsensiData(false);
                         }
                         return 'cloud';
                     }
@@ -1466,17 +1587,27 @@
                     if (parsed.jabatan) document.getElementById('input_jabatan').value = parsed.jabatan;
                     if (parsed.nama_guru) document.getElementById('input_nama_guru').value = parsed.nama_guru;
                     if (parsed.nip) document.getElementById('input_nip').value = parsed.nip;
-                    tpList = normalizeTpList(parsed.tpList);
+
+                    const rawList = Array.isArray(parsed.tpList) ? parsed.tpList : [];
+                    const foundAbsInList = rawList.find(t => t && (t.mode === 'absensi' || t.isAbsensi));
+                    absensiConfig = parsed.absensiConfig
+                        ? normalizeAbsensiConfig(parsed.absensiConfig)
+                        : (foundAbsInList ? normalizeAbsensiConfig(foundAbsInList) : null);
+                    tpList = normalizeTpList(rawList.filter(t => !(t && (t.mode === 'absensi' || t.isAbsensi))));
 
                     const uniqueExams = [...new Set(tpList.filter(t => t.mode !== 'manual' && t.jenisUjian).map(t => t.jenisUjian))];
                     for (const judul of uniqueExams) {
                         await fetchExamData(judul);
+                    }
+                    if (absensiConfig) {
+                        await fetchAbsensiData(false);
                     }
                     return 'local';
                 }
             } catch (e) {}
 
             tpList = [];
+            absensiConfig = null;
             return 'new';
         }
 
@@ -2118,7 +2249,10 @@
             const kkm = parseFloat(document.getElementById('kkm').value) || 0;
             const tpSums = new Array(tpList.length).fill(0);
             const tpCounts = new Array(tpList.length).fill(0);
+            let absSum = 0, absCount = 0;
             const studentAverages = [];
+
+            const absStats = absensiConfig ? computeAbsensiStats(absensiConfig) : null;
 
             dataSiswa.forEach((siswa, sIdx) => {
                 let sumTP = 0, validTP = 0;
@@ -2138,6 +2272,24 @@
                         tpCounts[tpIdx]++;
                     }
                 });
+
+                if (absensiConfig) {
+                    const absRes = getNilaiFinalAbsensiSiswa(siswa, absensiConfig, absStats);
+                    const tdAbs = document.getElementById(`cell_abs_${sIdx}`);
+                    if (tdAbs) {
+                        tdAbs.title = absRes.detail;
+                        tdAbs.classList.toggle('is-override', !!absRes.isOverride);
+                        tdAbs.classList.toggle('below-kkm', absRes.nilai !== null && absRes.nilai < kkm);
+                    }
+                    if (absRes.nilai !== null) {
+                        absSum += absRes.nilai;
+                        absCount++;
+                        if (absensiConfig.includeInAverage !== false) {
+                            sumTP += absRes.nilai;
+                            validTP++;
+                        }
+                    }
+                }
 
                 const avgTd = document.getElementById(`avg_siswa_${sIdx}`);
                 if (validTP > 0) {
@@ -2161,6 +2313,13 @@
                 }
             });
 
+            if (absensiConfig) {
+                const tfootAbs = document.getElementById('tfoot_absensi');
+                if (tfootAbs) {
+                    tfootAbs.innerText = formatAngka(absCount > 0 ? absSum / absCount : null);
+                }
+            }
+
             const grandTd = document.getElementById('tfoot_grand_avg');
             if (grandTd) {
                 const grandAvg = studentAverages.length > 0
@@ -2174,8 +2333,16 @@
 
         function renderTable() {
             const kkm = parseFloat(document.getElementById('kkm').value) || 0;
-            document.getElementById('emptyTpHint').style.display = tpList.length === 0 ? 'flex' : 'none';
-            document.getElementById('editTipBanner').style.display = tpList.length > 0 ? 'flex' : 'none';
+            const hasAnyColumn = tpList.length > 0 || !!absensiConfig;
+            document.getElementById('emptyTpHint').style.display = hasAnyColumn ? 'none' : 'flex';
+            document.getElementById('editTipBanner').style.display = hasAnyColumn ? 'flex' : 'none';
+
+            const btnAbs = document.getElementById('btnInputAbsensi');
+            if (btnAbs) {
+                btnAbs.innerHTML = absensiConfig ? '📅 Edit Nilai Absensi' : '📅 Input Nilai Absensi Siswa';
+            }
+
+            const absStats = absensiConfig ? computeAbsensiStats(absensiConfig) : null;
 
             let html = `<table class="data-table" id="tabelRekapTP"><thead>`;
             html += `<tr>
@@ -2191,6 +2358,17 @@
                     </span>
                 </th>`;
             });
+
+            if (absensiConfig) {
+                html += `<th class="col-absensi-head">
+                    NILAI ABSENSI
+                    <span class="tp-header-tools no-print">
+                        <button class="tp-tool-btn" title="Ubah Rentang Bulan Absensi" onclick="bukaModalAbsensi()">✏️</button>
+                        <button class="tp-tool-btn" title="Muat Ulang Data Absensi Terbaru" onclick="refreshAbsensiDariTabel()">🔄</button>
+                        <button class="tp-tool-btn" title="Hapus Kolom Absensi" onclick="hapusKolomAbsensi()">🗑️</button>
+                    </span>
+                </th>`;
+            }
 
             html += `<th rowspan="2" class="col-rata">NILAI<br>RATA-RATA</th></tr>`;
             html += `<tr class="tp-desc-row">`;
@@ -2210,10 +2388,22 @@
                     </th>`;
                 }
             });
+
+            if (absensiConfig) {
+                const labelRentang = formatRentangBulanAbsensi(absensiConfig);
+                const maxHari = absStats ? absStats.maxDays : 0;
+                html += `<th class="col-absensi-sub">
+                    <div>${escapeHtml(labelRentang)}</div>
+                    <span class="tp-mode-pill pill-absensi no-print">Absensi</span>
+                    <span class="tp-meta-badge no-print">Maks Hadir: ${maxHari > 0 ? maxHari + ' hari' : 'Belum ada data'}</span>
+                </th>`;
+            }
+
             html += `</tr></thead><tbody>`;
 
             const tpSums = new Array(tpList.length).fill(0);
             const tpCounts = new Array(tpList.length).fill(0);
+            let absSum = 0, absCount = 0;
             const studentAverages = [];
 
             dataSiswa.forEach((siswa, sIdx) => {
@@ -2249,6 +2439,36 @@
                     </td>`;
                 });
 
+                // KOLOM KHUSUS NILAI ABSENSI — SELALU TEPAT SEBELUM NILAI RATA-RATA
+                if (absensiConfig) {
+                    const absRes = getNilaiFinalAbsensiSiswa(siswa, absensiConfig, absStats);
+                    const isAbsBelow = absRes.nilai !== null && absRes.nilai < kkm;
+                    const clsList = ['tp-score-cell', 'col-absensi-cell'];
+                    if (isAbsBelow) clsList.push('below-kkm');
+                    if (absRes.isOverride) clsList.push('is-override');
+
+                    const absValStr = absRes.nilai !== null ? formatAngka(absRes.nilai) : '';
+                    if (absRes.nilai !== null) {
+                        absSum += absRes.nilai;
+                        absCount++;
+                        if (absensiConfig.includeInAverage !== false) {
+                            sumTP += absRes.nilai;
+                            validTP++;
+                        }
+                    }
+
+                    html += `<td id="cell_abs_${sIdx}" class="${clsList.join(' ')}" title="${escapeHtml(absRes.detail)}">
+                        <input type="number" step="0.1" min="0" max="100"
+                            class="tp-score-input"
+                            data-s="${sIdx}" data-tp="absensi"
+                            value="${absValStr}"
+                            placeholder="-"
+                            oninput="onAbsensiCellInput(${sIdx}, this)"
+                            onblur="onAbsensiCellBlur(${sIdx}, this)"
+                            onkeydown="onAbsensiCellKeyDown(event, ${sIdx})">
+                    </td>`;
+                }
+
                 if (validTP > 0) {
                     const avg = sumTP / validTP;
                     const isAvgBelow = avg < kkm;
@@ -2263,13 +2483,17 @@
 
             html += `</tbody>`;
 
-            if (tpList.length > 0) {
+            if (hasAnyColumn) {
                 html += `<tfoot><tr>
-                    <td colspan="2" style="text-align:right; padding-right:12px;">RATA-RATA PER TP</td>`;
+                    <td colspan="2" style="text-align:right; padding-right:12px;">RATA-RATA PER KOLOM</td>`;
                 tpList.forEach((_, idx) => {
                     const avgTp = tpCounts[idx] > 0 ? tpSums[idx] / tpCounts[idx] : null;
                     html += `<td id="tfoot_tp_${idx}">${formatAngka(avgTp)}</td>`;
                 });
+                if (absensiConfig) {
+                    const avgAbs = absCount > 0 ? absSum / absCount : null;
+                    html += `<td id="tfoot_absensi">${formatAngka(avgAbs)}</td>`;
+                }
                 const grandAvg = studentAverages.length > 0
                     ? studentAverages.reduce((a, b) => a + b.avg, 0) / studentAverages.length
                     : null;
@@ -2345,8 +2569,8 @@
                 showAlertModal("Data Belum Lengkap", "Pastikan Kelas, Mata Pelajaran, dan Tahun Ajaran sudah diisi sebelum menyimpan.");
                 return;
             }
-            if (tpList.length === 0) {
-                showAlertModal("TP Masih Kosong", "Tambahkan minimal 1 TP terlebih dahulu sebelum menyimpan ke Google Sheet.");
+            if (tpList.length === 0 && !absensiConfig) {
+                showAlertModal("Data Masih Kosong", "Tambahkan minimal 1 TP atau Nilai Absensi terlebih dahulu sebelum menyimpan ke Google Sheet.");
                 return;
             }
 
@@ -2356,6 +2580,17 @@
             btn.innerHTML = "⏳ Menyimpan...";
             setSyncBadge('loading', 'Menyimpan ke Sheet...');
             setStatus("Mengirim data rekap TP ke Google Sheet...");
+
+            const absStats = absensiConfig ? computeAbsensiStats(absensiConfig) : null;
+            const tpListPayload = [...tpList];
+            if (absensiConfig) {
+                tpListPayload.push({
+                    ...absensiConfig,
+                    mode: 'absensi',
+                    isAbsensi: true,
+                    nama: `Absensi (${formatRentangBulanAbsensi(absensiConfig)})`
+                });
+            }
 
             const rekapSiswa = dataSiswa.map(siswa => {
                 let sum = 0, cnt = 0;
@@ -2368,6 +2603,19 @@
                     }
                     return null;
                 });
+                if (absensiConfig) {
+                    const absRes = getNilaiFinalAbsensiSiswa(siswa, absensiConfig, absStats);
+                    if (absRes.nilai !== null) {
+                        const numVal = parseFloat(formatAngka(absRes.nilai));
+                        nilaiTp.push(numVal);
+                        if (absensiConfig.includeInAverage !== false) {
+                            sum += absRes.nilai;
+                            cnt++;
+                        }
+                    } else {
+                        nilaiTp.push(null);
+                    }
+                }
                 const rataRata = cnt > 0 ? parseFloat(formatAngka(sum / cnt)) : null;
                 return {
                     nama: siswa.nama,
@@ -2388,7 +2636,7 @@
                     nama_guru: document.getElementById('input_nama_guru').value.trim(),
                     nip: document.getElementById('input_nip').value.trim()
                 },
-                tp_list: tpList,
+                tp_list: tpListPayload,
                 rekap_siswa: rekapSiswa
             };
 
@@ -2403,7 +2651,7 @@
                     saveLocalBackup();
                     setSyncBadge('ok', 'Tersimpan di Sheet');
                     setStatus(result.message || "Data Rekap TP berhasil disimpan ke Google Sheet.", 'ok');
-                    showAlertModal("Berhasil Disimpan ✅", "Rekap pembagian TP (termasuk TP manual & nilai yang diedit) telah tersimpan di Google Sheet.");
+                    showAlertModal("Berhasil Disimpan ✅", "Rekap pembagian TP (termasuk Nilai Absensi, TP manual & nilai yang diedit) telah tersimpan di Google Sheet.");
                 } else {
                     setSyncBadge('error', 'Gagal menyimpan');
                     setStatus("Gagal menyimpan: " + (result.message || "Kesalahan tidak diketahui"), 'err');
@@ -2421,8 +2669,13 @@
 
         function exportCSV() {
             if (dataSiswa.length === 0) return showAlertModal("Data Kosong", "Belum ada data untuk diunduh.");
+            const absStats = absensiConfig ? computeAbsensiStats(absensiConfig) : null;
             const rows = [];
-            const header1 = ['NO', 'NAMA SISWA', ...tpList.map((tp, i) => `TP ${i + 1}: ${tp.nama}`), 'NILAI RATA-RATA'];
+            const header1 = ['NO', 'NAMA SISWA', ...tpList.map((tp, i) => `TP ${i + 1}: ${tp.nama}`)];
+            if (absensiConfig) {
+                header1.push(`NILAI ABSENSI (${formatRentangBulanAbsensi(absensiConfig)})`);
+            }
+            header1.push('NILAI RATA-RATA');
             rows.push(header1);
 
             dataSiswa.forEach((siswa, idx) => {
@@ -2432,6 +2685,15 @@
                     if (res.nilai !== null) { sum += res.nilai; cnt++; return formatAngka(res.nilai); }
                     return '';
                 });
+                if (absensiConfig) {
+                    const absRes = getNilaiFinalAbsensiSiswa(siswa, absensiConfig, absStats);
+                    if (absRes.nilai !== null) {
+                        tpVals.push(formatAngka(absRes.nilai));
+                        if (absensiConfig.includeInAverage !== false) { sum += absRes.nilai; cnt++; }
+                    } else {
+                        tpVals.push('');
+                    }
+                }
                 const avg = cnt > 0 ? formatAngka(sum / cnt) : '';
                 rows.push([idx + 1, siswa.nama, ...tpVals, avg]);
             });
@@ -2600,6 +2862,428 @@
             renderTable();
             setStatus("Generate perbaikan nilai terakhir berhasil dibatalkan.", 'ok');
             showToast("Perbaikan nilai terakhir dibatalkan");
+        }
+
+        // === FITUR INPUT NILAI ABSENSI SISWA (SELALU SEBELUM NILAI RATA-RATA) ===
+        function normalizeKelasName(k) {
+            return String(k || '').trim().toLowerCase().replace(/^kelas\s+/i, '').replace(/\s+/g, '');
+        }
+
+        function normalizePersonName(n) {
+            return String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        }
+
+        function parseAbsenDate(rawTgl) {
+            const s = String(rawTgl || '').replace(/['"]/g, '').trim();
+            if (!s) return null;
+
+            // Format YYYY-MM-DD atau YYYY/MM/DD
+            let m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+            if (m) {
+                const y = parseInt(m[1], 10);
+                const mo = parseInt(m[2], 10) - 1;
+                const d = parseInt(m[3], 10);
+                if (mo >= 0 && mo <= 11 && d >= 1 && d <= 31) {
+                    const dateKey = `${y}-${String(mo + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                    return { year: y, month: mo, day: d, ym: y * 12 + mo, dateKey };
+                }
+            }
+
+            // Format DD/MM/YYYY atau DD-MM-YYYY
+            m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+            if (m) {
+                const d = parseInt(m[1], 10);
+                const mo = parseInt(m[2], 10) - 1;
+                const y = parseInt(m[3], 10);
+                if (mo >= 0 && mo <= 11 && d >= 1 && d <= 31) {
+                    const dateKey = `${y}-${String(mo + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                    return { year: y, month: mo, day: d, ym: y * 12 + mo, dateKey };
+                }
+            }
+
+            return null;
+        }
+
+        function formatRentangBulanAbsensi(cfg) {
+            if (!cfg) return '-';
+            if (cfg.startYear === cfg.endYear && cfg.startMonth === cfg.endMonth) {
+                return `${NAMA_BULAN_SHORT[cfg.startMonth]} ${cfg.startYear}`;
+            }
+            if (cfg.startYear === cfg.endYear) {
+                return `${NAMA_BULAN_SHORT[cfg.startMonth]}–${NAMA_BULAN_SHORT[cfg.endMonth]} ${cfg.startYear}`;
+            }
+            return `${NAMA_BULAN_SHORT[cfg.startMonth]} ${cfg.startYear}–${NAMA_BULAN_SHORT[cfg.endMonth]} ${cfg.endYear}`;
+        }
+
+        async function fetchAbsensiData(forceRefresh = false) {
+            if (rawAbsensiCache && !forceRefresh) return rawAbsensiCache;
+            const res = await fetch(GAS_URL + "?action=get_rekap_absensi");
+            const json = await res.json();
+            if (json.status === 'success') {
+                rawAbsensiCache = Array.isArray(json.data) ? json.data : [];
+                return rawAbsensiCache;
+            }
+            throw new Error("Gagal mengambil data absensi dari Google Sheet.");
+        }
+
+        function computeAbsensiStats(cfg) {
+            const kelasDipilih = normalizeKelasName(document.getElementById('kelas').value);
+            const startYM = cfg.startYear * 12 + cfg.startMonth;
+            const endYM = cfg.endYear * 12 + cfg.endMonth;
+
+            const uniqueDates = new Set();
+            // Map key: dateKey|studentKey -> status (ambil baris terakhir jika ada duplikat tanggal)
+            const latestByDateAndName = new Map();
+            const latestByDateAndNis = new Map();
+
+            const rows = Array.isArray(rawAbsensiCache) ? rawAbsensiCache : [];
+            rows.forEach(row => {
+                if (normalizeKelasName(row.kelas) !== kelasDipilih) return;
+                const parsed = parseAbsenDate(row.tanggal);
+                if (!parsed) return;
+                if (parsed.ym < startYM || parsed.ym > endYM) return;
+
+                uniqueDates.add(parsed.dateKey);
+                const status = String(row.status || '').trim().toLowerCase();
+                const namaKey = normalizePersonName(row.nama);
+                const nisKey = String(row.nis || '').replace(/['"]/g, '').trim();
+
+                if (namaKey) {
+                    latestByDateAndName.set(`${parsed.dateKey}|${namaKey}`, status);
+                }
+                if (nisKey) {
+                    latestByDateAndNis.set(`${parsed.dateKey}|${nisKey}`, status);
+                }
+            });
+
+            const countByName = {};
+            latestByDateAndName.forEach((status, compositeKey) => {
+                const namaKey = compositeKey.split('|').slice(1).join('|');
+                if (!countByName[namaKey]) countByName[namaKey] = { hadir: 0, sakit: 0, izin: 0, alpa: 0 };
+                if (status === 'hadir') countByName[namaKey].hadir++;
+                else if (status === 'sakit') countByName[namaKey].sakit++;
+                else if (status === 'izin') countByName[namaKey].izin++;
+                else if (status === 'alpa' || status === 'alpha') countByName[namaKey].alpa++;
+            });
+
+            const countByNis = {};
+            latestByDateAndNis.forEach((status, compositeKey) => {
+                const nisKey = compositeKey.split('|').slice(1).join('|');
+                if (!countByNis[nisKey]) countByNis[nisKey] = { hadir: 0, sakit: 0, izin: 0, alpa: 0 };
+                if (status === 'hadir') countByNis[nisKey].hadir++;
+                else if (status === 'sakit') countByNis[nisKey].sakit++;
+                else if (status === 'izin') countByNis[nisKey].izin++;
+                else if (status === 'alpa' || status === 'alpha') countByNis[nisKey].alpa++;
+            });
+
+            const autoMaxDays = uniqueDates.size;
+            const customMax = cfg.customMaxDays && cfg.customMaxDays > 0 ? cfg.customMaxDays : null;
+            const maxDays = customMax || autoMaxDays;
+
+            return {
+                autoMaxDays,
+                maxDays,
+                countByName,
+                countByNis
+            };
+        }
+
+        function getNilaiFinalAbsensiSiswa(siswa, cfg, stats) {
+            const namaKey = normalizePersonName(siswa.nama);
+            const nisKey = String(siswa.nis || '').replace(/['"]/g, '').trim();
+            const overrides = (cfg && cfg.manualOverrides) || {};
+            const hasOverride = Object.prototype.hasOwnProperty.call(overrides, namaKey) &&
+                                overrides[namaKey] !== null &&
+                                overrides[namaKey] !== '' &&
+                                !isNaN(parseFloat(overrides[namaKey]));
+
+            const rec = (stats && stats.countByName[namaKey]) ||
+                        (stats && nisKey && stats.countByNis[nisKey]) ||
+                        { hadir: 0, sakit: 0, izin: 0, alpa: 0 };
+
+            const maxDays = stats ? stats.maxDays : 0;
+            let autoNilai = null;
+            let autoDetail = '';
+
+            if (maxDays > 0) {
+                autoNilai = Math.min(100, (rec.hadir / maxDays) * 100);
+                autoDetail = `Hadir: ${rec.hadir}/${maxDays} hari (S:${rec.sakit}, I:${rec.izin}, A:${rec.alpa}) => (${rec.hadir}/${maxDays})×100 = ${formatAngka(autoNilai)}`;
+            } else {
+                autoDetail = 'Belum ada data absensi pada rentang bulan ini (Anda tetap bisa mengetik nilai manual).';
+            }
+
+            if (hasOverride) {
+                const val = parseFloat(overrides[namaKey]);
+                const autoStr = autoNilai !== null ? formatAngka(autoNilai) : '-';
+                return {
+                    nilai: val,
+                    isOverride: true,
+                    detail: `Diedit manual: ${formatAngka(val)} (Otomatis: ${autoStr}). Kosongkan sel untuk kembali ke otomatis.`
+                };
+            }
+
+            return {
+                nilai: autoNilai,
+                isOverride: false,
+                detail: autoDetail
+            };
+        }
+
+        function getDefaultYearsFromTahunAjaran() {
+            const ta = document.getElementById('tahun').value.trim();
+            const m = ta.match(/(\d{4})\s*\/\s*(\d{4})/);
+            if (m) return { y1: parseInt(m[1], 10), y2: parseInt(m[2], 10) };
+            const nowY = new Date().getFullYear();
+            return { y1: nowY, y2: nowY };
+        }
+
+        async function bukaModalAbsensi() {
+            if (!document.getElementById('kelas').value || dataSiswa.length === 0) {
+                return showAlertModal("Kelas Belum Dipilih", "Silakan pilih dan muat data kelas terlebih dahulu.");
+            }
+
+            const yrs = getDefaultYearsFromTahunAjaran();
+            if (absensiConfig) {
+                document.getElementById('abs_bln_awal').value = absensiConfig.startMonth;
+                document.getElementById('abs_thn_awal').value = absensiConfig.startYear;
+                document.getElementById('abs_bln_akhir').value = absensiConfig.endMonth;
+                document.getElementById('abs_thn_akhir').value = absensiConfig.endYear;
+                document.getElementById('abs_max_manual').value = absensiConfig.customMaxDays || '';
+                document.getElementById('abs_include_avg').checked = absensiConfig.includeInAverage !== false;
+
+                const ovCount = Object.keys(absensiConfig.manualOverrides || {}).length;
+                document.getElementById('btnResetOverrideAbsen').style.display = ovCount > 0 ? 'inline-flex' : 'none';
+                document.getElementById('btnHapusAbsensiModal').style.display = 'inline-flex';
+            } else {
+                const nowM = new Date().getMonth();
+                if (nowM >= 6) {
+                    document.getElementById('abs_bln_awal').value = 6; // Juli
+                    document.getElementById('abs_thn_awal').value = yrs.y1;
+                    document.getElementById('abs_bln_akhir').value = 11; // Desember
+                    document.getElementById('abs_thn_akhir').value = yrs.y1;
+                } else {
+                    document.getElementById('abs_bln_awal').value = 0; // Januari
+                    document.getElementById('abs_thn_awal').value = yrs.y2;
+                    document.getElementById('abs_bln_akhir').value = 5; // Juni
+                    document.getElementById('abs_thn_akhir').value = yrs.y2;
+                }
+                document.getElementById('abs_max_manual').value = '';
+                document.getElementById('abs_include_avg').checked = true;
+                document.getElementById('btnResetOverrideAbsen').style.display = 'none';
+                document.getElementById('btnHapusAbsensiModal').style.display = 'none';
+            }
+
+            document.getElementById('absensiModalOverlay').classList.add('active');
+
+            const box = document.getElementById('abs_preview_box');
+            box.className = 'absen-preview-box';
+            box.innerHTML = '⏳ Mengambil data absensi siswa dari Google Sheet...';
+
+            try {
+                await fetchAbsensiData(false);
+                updatePreviewAbsensi();
+            } catch (err) {
+                box.className = 'absen-preview-box err';
+                box.innerHTML = '❌ Gagal mengambil data absensi dari Google Sheet. Periksa koneksi internet Anda.';
+            }
+        }
+
+        function tutupModalAbsensi() {
+            document.getElementById('absensiModalOverlay').classList.remove('active');
+        }
+
+        function terapkanPresetAbsenSem(sem) {
+            const yrs = getDefaultYearsFromTahunAjaran();
+            if (sem === 1) {
+                document.getElementById('abs_bln_awal').value = 6;
+                document.getElementById('abs_thn_awal').value = yrs.y1;
+                document.getElementById('abs_bln_akhir').value = 11;
+                document.getElementById('abs_thn_akhir').value = yrs.y1;
+            } else {
+                document.getElementById('abs_bln_awal').value = 0;
+                document.getElementById('abs_thn_awal').value = yrs.y2;
+                document.getElementById('abs_bln_akhir').value = 5;
+                document.getElementById('abs_thn_akhir').value = yrs.y2;
+            }
+            updatePreviewAbsensi();
+        }
+
+        async function refreshDataAbsensiModal() {
+            const box = document.getElementById('abs_preview_box');
+            box.className = 'absen-preview-box';
+            box.innerHTML = '⏳ Memuat ulang data absensi terbaru dari Google Sheet...';
+            try {
+                await fetchAbsensiData(true);
+                updatePreviewAbsensi();
+                showToast("Data absensi diperbarui", "success");
+            } catch (e) {
+                box.className = 'absen-preview-box err';
+                box.innerHTML = '❌ Gagal memuat ulang data absensi.';
+            }
+        }
+
+        async function refreshAbsensiDariTabel() {
+            setSyncBadge('loading', 'Memperbarui absensi...');
+            try {
+                await fetchAbsensiData(true);
+                renderTable();
+                setSyncBadge('ok', 'Terhubung ke Google Sheet');
+                showToast("Nilai absensi diperbarui dari data terbaru", "success");
+            } catch (e) {
+                setSyncBadge('error', 'Gagal memuat absensi');
+                showAlertModal("Gagal", "Tidak dapat memuat ulang data absensi dari Google Sheet.");
+            }
+        }
+
+        function readAbsensiFormConfig() {
+            const startMonth = parseInt(document.getElementById('abs_bln_awal').value, 10);
+            const startYear = parseInt(document.getElementById('abs_thn_awal').value, 10);
+            const endMonth = parseInt(document.getElementById('abs_bln_akhir').value, 10);
+            const endYear = parseInt(document.getElementById('abs_thn_akhir').value, 10);
+            const maxRaw = document.getElementById('abs_max_manual').value.trim();
+            const customMaxDays = maxRaw ? parseInt(maxRaw, 10) : null;
+            const includeInAverage = document.getElementById('abs_include_avg').checked;
+            return {
+                startMonth,
+                startYear,
+                endMonth,
+                endYear,
+                customMaxDays: (customMaxDays && customMaxDays > 0) ? customMaxDays : null,
+                includeInAverage
+            };
+        }
+
+        function updatePreviewAbsensi() {
+            const box = document.getElementById('abs_preview_box');
+            const btn = document.getElementById('btnTerapkanAbsensi');
+            const cfg = readAbsensiFormConfig();
+
+            if (isNaN(cfg.startYear) || isNaN(cfg.endYear)) {
+                box.className = 'absen-preview-box err';
+                box.innerHTML = '⚠️ Harap isi Tahun Awal dan Tahun Akhir dengan benar.';
+                btn.disabled = true;
+                return;
+            }
+            if ((cfg.startYear * 12 + cfg.startMonth) > (cfg.endYear * 12 + cfg.endMonth)) {
+                box.className = 'absen-preview-box err';
+                box.innerHTML = '⚠️ Bulan/Tahun Awal tidak boleh lebih besar dari Bulan/Tahun Akhir.';
+                btn.disabled = true;
+                return;
+            }
+
+            btn.disabled = false;
+            const stats = computeAbsensiStats(cfg);
+            const rentang = formatRentangBulanAbsensi(cfg);
+            const kls = document.getElementById('kelas').value;
+
+            if (stats.autoMaxDays === 0 && !cfg.customMaxDays) {
+                box.className = 'absen-preview-box warn';
+                box.innerHTML = `⚠️ Belum ditemukan data absensi untuk kelas <strong>${escapeHtml(kls)}</strong> pada periode <strong>${escapeHtml(rentang)}</strong>.<br>Pastikan absensi kelas sudah diisi pada halaman Absensi Guru (kolom tetap bisa ditambahkan &amp; diisi manual).`;
+                return;
+            }
+
+            let matchedSiswa = 0;
+            let totalHadirSemua = 0;
+            dataSiswa.forEach(s => {
+                const namaKey = normalizePersonName(s.nama);
+                const nisKey = String(s.nis || '').replace(/['"]/g, '').trim();
+                const rec = stats.countByName[namaKey] || (nisKey && stats.countByNis[nisKey]);
+                if (rec) {
+                    matchedSiswa++;
+                    totalHadirSemua += rec.hadir;
+                }
+            });
+
+            box.className = 'absen-preview-box';
+            box.innerHTML = `✅ <strong>Data Absensi Ditemukan (${escapeHtml(rentang)})</strong><br>` +
+                `• Hari absensi tercatat di kelas ${escapeHtml(kls)}: <strong>${stats.autoMaxDays} hari</strong>` +
+                (cfg.customMaxDays ? ` (Override maks: <strong>${cfg.customMaxDays} hari</strong>)` : '') + `<br>` +
+                `• Siswa dengan riwayat absensi: <strong>${matchedSiswa} dari ${dataSiswa.length} siswa</strong><br>` +
+                `• Perhitungan: <strong>(Jumlah Hadir / ${stats.maxDays}) × 100</strong> <em>(Izin &amp; Alpa tidak dihitung)</em>`;
+        }
+
+        async function simpanKonfigurasiAbsensi() {
+            const cfg = readAbsensiFormConfig();
+            if (isNaN(cfg.startYear) || isNaN(cfg.endYear) || (cfg.startYear * 12 + cfg.startMonth) > (cfg.endYear * 12 + cfg.endMonth)) {
+                return showAlertModal("Rentang Bulan Tidak Valid", "Pastikan Bulan & Tahun Awal tidak lebih besar dari Bulan & Tahun Akhir.");
+            }
+
+            const existingOverrides = absensiConfig && absensiConfig.manualOverrides ? { ...absensiConfig.manualOverrides } : {};
+            absensiConfig = {
+                ...cfg,
+                manualOverrides: existingOverrides
+            };
+
+            if (!rawAbsensiCache) {
+                try { await fetchAbsensiData(false); } catch (e) {}
+            }
+
+            tutupModalAbsensi();
+            saveLocalBackup();
+            renderTable();
+            setStatus(`Kolom Nilai Absensi (${formatRentangBulanAbsensi(absensiConfig)}) ditampilkan tepat sebelum Nilai Rata-Rata.`, 'ok');
+            showToast("Kolom Nilai Absensi berhasil diterapkan", "success");
+        }
+
+        function resetOverrideAbsensi() {
+            if (!absensiConfig) return;
+            if (!confirm("Kembalikan semua nilai absensi yang pernah diedit manual ke hasil hitungan otomatis?")) return;
+            absensiConfig.manualOverrides = {};
+            document.getElementById('btnResetOverrideAbsen').style.display = 'none';
+            saveLocalBackup();
+            renderTable();
+            showToast("Nilai absensi dikembalikan ke otomatis", "success");
+        }
+
+        function hapusKolomAbsensi() {
+            if (!absensiConfig) return;
+            if (!confirm("Hapus kolom Nilai Absensi dari rekap ini?")) return;
+            absensiConfig = null;
+            tutupModalAbsensi();
+            saveLocalBackup();
+            renderTable();
+            showToast("Kolom Nilai Absensi dihapus");
+        }
+
+        // Edit langsung sel Nilai Absensi
+        function onAbsensiCellInput(sIdx, inputEl) {
+            const siswa = dataSiswa[sIdx];
+            if (!siswa || !absensiConfig) return;
+            const keyNama = normalizePersonName(siswa.nama);
+            if (!absensiConfig.manualOverrides) absensiConfig.manualOverrides = {};
+
+            const raw = inputEl.value.trim();
+            if (raw === '') {
+                delete absensiConfig.manualOverrides[keyNama];
+            } else {
+                const num = parseFloat(raw);
+                if (!isNaN(num)) absensiConfig.manualOverrides[keyNama] = num;
+            }
+            saveLocalBackup();
+            updateAllDerivedUI();
+        }
+
+        function onAbsensiCellBlur(sIdx, inputEl) {
+            const siswa = dataSiswa[sIdx];
+            if (!siswa || !absensiConfig) return;
+            if (inputEl.value.trim() === '') {
+                const absStats = computeAbsensiStats(absensiConfig);
+                const res = getNilaiFinalAbsensiSiswa(siswa, absensiConfig, absStats);
+                inputEl.value = res.nilai !== null ? formatAngka(res.nilai) : '';
+            }
+            updateAllDerivedUI();
+        }
+
+        function onAbsensiCellKeyDown(e, sIdx) {
+            if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                const next = document.querySelector(`.tp-score-input[data-s="${sIdx + 1}"][data-tp="absensi"]`);
+                if (next) { next.focus(); next.select(); }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                const prev = document.querySelector(`.tp-score-input[data-s="${sIdx - 1}"][data-tp="absensi"]`);
+                if (prev) { prev.focus(); prev.select(); }
+            }
         }
     </script>
 </body>
