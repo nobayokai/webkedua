@@ -237,6 +237,77 @@
 
         .btn-primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
         .btn-add-tp { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
+        .btn-perbaikan { background: linear-gradient(135deg, #f59e0b, #d97706); color: #ffffff; }
+        .btn-undo-soft {
+            background: #fffbeb;
+            color: #b45309;
+            border: 1.5px solid #fcd34d;
+            box-shadow: none;
+        }
+        .btn-undo-soft:hover { background: #fef3c7; }
+        .range-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .preset-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+        .preset-pill {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: none;
+        }
+        .preset-pill:hover {
+            background: #dbeafe;
+            transform: none;
+            box-shadow: none;
+        }
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 10px 0 14px;
+            font-size: 12px;
+            color: #334155;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .checkbox-row input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+        .preview-perbaikan-box {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 10px;
+            padding: 11px 13px;
+            font-size: 12px;
+            color: #92400e;
+            line-height: 1.5;
+        }
+        .preview-perbaikan-box.ready {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            color: #065f46;
+        }
+        .preview-perbaikan-box.err {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #991b1b;
+        }
         .btn-save { background: linear-gradient(135deg, #059669, #047857); }
         .btn-print { background: #475569; }
         .btn-outline {
@@ -974,6 +1045,8 @@
                 <div class="action-group">
                     <button class="btn-primary" onclick="muatSiswaKelas()">🔄 1. Muat Data Kelas</button>
                     <button class="btn-add-tp" onclick="bukaModalTambahTP()">➕ 2. Tambah TP</button>
+                    <button class="btn-perbaikan" onclick="bukaModalPerbaikanTP()">✨ Generate Perbaikan Nilai TP</button>
+                    <button class="btn-undo-soft" id="btnUndoPerbaikan" style="display: none;" onclick="undoPerbaikanTerakhir()">↩️ Batalkan Perbaikan</button>
                     <button class="btn-save" id="btnSaveSheet" onclick="simpanKeGoogleSheet()">💾 3. Simpan ke Google Sheet</button>
                 </div>
                 <div class="action-group">
@@ -1151,6 +1224,54 @@
             <div class="ios-actions">
                 <button class="ios-btn" onclick="tutupModalTP()">Batal</button>
                 <button class="ios-btn bold" id="btnSimpanTP" onclick="simpanTP()">Oke</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- POPUP GENERATE PERBAIKAN NILAI TP -->
+    <div class="ios-overlay" id="perbaikanModalOverlay">
+        <div class="ios-modal">
+            <h3 class="ios-title">✨ Generate Perbaikan Nilai TP</h3>
+            <div class="ios-body">
+                <div class="modal-field">
+                    <label for="perb_target_tp">Pilih Kolom TP yang Diperbaiki:</label>
+                    <select id="perb_target_tp" onchange="updatePreviewPerbaikan()">
+                        <option value="ALL">Semua Kolom TP</option>
+                    </select>
+                </div>
+
+                <div class="range-grid">
+                    <div class="modal-field">
+                        <label for="perb_min">Rentang Nilai Dari (Min):</label>
+                        <input type="number" id="perb_min" value="0" min="0" max="100" step="0.1" oninput="updatePreviewPerbaikan()">
+                    </div>
+                    <div class="modal-field">
+                        <label for="perb_max">Sampai Nilai (Maks):</label>
+                        <input type="number" id="perb_max" value="69" min="0" max="100" step="0.1" oninput="updatePreviewPerbaikan()">
+                    </div>
+                </div>
+
+                <div class="modal-field">
+                    <label for="perb_nilai_baru">Ubah Menjadi Nilai:</label>
+                    <input type="number" id="perb_nilai_baru" value="69" min="0" max="100" step="0.1" oninput="updatePreviewPerbaikan()">
+                    <div class="preset-row">
+                        <button type="button" class="preset-pill" onclick="terapkanPresetContoh()">Contoh: 0–69 → 69</button>
+                        <button type="button" class="preset-pill" id="btnPresetKKM" onclick="terapkanPresetKKM()">Sesuaikan KKM (&lt; 75 → 75)</button>
+                    </div>
+                </div>
+
+                <label class="checkbox-row">
+                    <input type="checkbox" id="perb_abaikan_kosong" checked onchange="updatePreviewPerbaikan()">
+                    <span>Abaikan sel nilai yang masih kosong (-)</span>
+                </label>
+
+                <div id="perb_preview_box" class="preview-perbaikan-box">
+                    Memeriksa data nilai siswa...
+                </div>
+            </div>
+            <div class="ios-actions">
+                <button class="ios-btn" onclick="tutupModalPerbaikanTP()">Batal</button>
+                <button class="ios-btn bold" id="btnTerapkanPerbaikan" onclick="terapkanPerbaikanNilai()">Terapkan Perbaikan</button>
             </div>
         </div>
     </div>
@@ -2325,6 +2446,160 @@
             a.download = `Rekap_TP_${kls}_${mapel}.csv`.replace(/\s+/g, '_');
             a.click();
             URL.revokeObjectURL(url);
+        }
+
+        // === GENERATE PERBAIKAN NILAI TP ===
+        let lastPerbaikanSnapshot = null;
+
+        function bukaModalPerbaikanTP() {
+            if (!document.getElementById('kelas').value || dataSiswa.length === 0) {
+                return showAlertModal("Data Kelas Kosong", "Silakan pilih dan muat data kelas terlebih dahulu.");
+            }
+            if (tpList.length === 0) {
+                return showAlertModal("Belum Ada TP", "Tambahkan minimal 1 kolom TP terlebih dahulu sebelum melakukan perbaikan nilai.");
+            }
+
+            const sel = document.getElementById('perb_target_tp');
+            sel.innerHTML = '<option value="ALL">Semua Kolom TP (' + tpList.length + ' TP)</option>';
+            tpList.forEach((tp, idx) => {
+                sel.appendChild(new Option(`TP ${idx + 1}: ${tp.nama}`, String(idx)));
+            });
+
+            const kkm = parseFloat(document.getElementById('kkm').value) || 75;
+            const maxBawahKkm = Math.max(0, kkm - 1);
+            document.getElementById('btnPresetKKM').innerText = `Sesuaikan KKM (0–${formatAngka(maxBawahKkm)} → ${formatAngka(kkm)})`;
+
+            updatePreviewPerbaikan();
+            document.getElementById('perbaikanModalOverlay').classList.add('active');
+            setTimeout(() => document.getElementById('perb_max').focus(), 100);
+        }
+
+        function tutupModalPerbaikanTP() {
+            document.getElementById('perbaikanModalOverlay').classList.remove('active');
+        }
+
+        function terapkanPresetContoh() {
+            document.getElementById('perb_min').value = 0;
+            document.getElementById('perb_max').value = 69;
+            document.getElementById('perb_nilai_baru').value = 69;
+            updatePreviewPerbaikan();
+        }
+
+        function terapkanPresetKKM() {
+            const kkm = parseFloat(document.getElementById('kkm').value) || 75;
+            document.getElementById('perb_min').value = 0;
+            document.getElementById('perb_max').value = Math.max(0, kkm - 1);
+            document.getElementById('perb_nilai_baru').value = kkm;
+            updatePreviewPerbaikan();
+        }
+
+        function hitungTargetPerbaikan() {
+            const targetVal = document.getElementById('perb_target_tp').value;
+            const minVal = parseFloat(document.getElementById('perb_min').value);
+            const maxVal = parseFloat(document.getElementById('perb_max').value);
+            const newVal = parseFloat(document.getElementById('perb_nilai_baru').value);
+            const abaikanKosong = document.getElementById('perb_abaikan_kosong').checked;
+
+            if (isNaN(minVal) || isNaN(maxVal) || isNaN(newVal)) {
+                return { valid: false, error: "Harap isi rentang nilai (Min, Maks) dan Nilai Baru dengan angka yang valid." };
+            }
+            if (minVal > maxVal) {
+                return { valid: false, error: "Nilai Minimal tidak boleh lebih besar dari Nilai Maksimal." };
+            }
+            if (newVal < 0 || newVal > 100) {
+                return { valid: false, error: "Nilai baru harus berada di antara 0 sampai 100." };
+            }
+
+            const tpIndices = targetVal === 'ALL'
+                ? tpList.map((_, i) => i)
+                : [parseInt(targetVal, 10)].filter(i => !isNaN(i) && i >= 0 && i < tpList.length);
+
+            const matches = [];
+            const affectedStudents = new Set();
+
+            tpIndices.forEach(tpIdx => {
+                const tp = tpList[tpIdx];
+                dataSiswa.forEach((siswa, sIdx) => {
+                    const res = getNilaiFinalSiswaTP(siswa.nama, tp);
+                    let currentScore = res.nilai;
+                    if (currentScore === null) {
+                        if (abaikanKosong) return;
+                        currentScore = 0;
+                    }
+                    if (currentScore >= minVal && currentScore <= maxVal) {
+                        matches.push({ tpIdx, sIdx, nama: siswa.nama });
+                        affectedStudents.add(sIdx);
+                    }
+                });
+            });
+
+            return {
+                valid: true,
+                minVal,
+                maxVal,
+                newVal,
+                matches,
+                studentCount: affectedStudents.size
+            };
+        }
+
+        function updatePreviewPerbaikan() {
+            const box = document.getElementById('perb_preview_box');
+            const btn = document.getElementById('btnTerapkanPerbaikan');
+            const info = hitungTargetPerbaikan();
+
+            if (!info.valid) {
+                box.className = 'preview-perbaikan-box err';
+                box.innerHTML = `⚠️ ${escapeHtml(info.error)}`;
+                btn.disabled = true;
+                return;
+            }
+
+            if (info.matches.length === 0) {
+                box.className = 'preview-perbaikan-box';
+                box.innerHTML = `ℹ️ Tidak ditemukan nilai TP pada rentang <strong>${formatAngka(info.minVal)} – ${formatAngka(info.maxVal)}</strong> untuk kolom yang dipilih.`;
+                btn.disabled = true;
+                return;
+            }
+
+            box.className = 'preview-perbaikan-box ready';
+            box.innerHTML = `📊 Ditemukan <strong>${info.matches.length} nilai TP</strong> dari <strong>${info.studentCount} siswa</strong> dalam rentang <strong>${formatAngka(info.minVal)} – ${formatAngka(info.maxVal)}</strong> yang akan diubah menjadi <strong>${formatAngka(info.newVal)}</strong>.`;
+            btn.disabled = false;
+        }
+
+        function terapkanPerbaikanNilai() {
+            const info = hitungTargetPerbaikan();
+            if (!info.valid || info.matches.length === 0) return;
+
+            // Simpan snapshot agar bisa dibatalkan (Undo)
+            lastPerbaikanSnapshot = tpList.map(tp => ({ ...(tp.manualOverrides || {}) }));
+
+            info.matches.forEach(item => {
+                const tp = tpList[item.tpIdx];
+                if (!tp.manualOverrides) tp.manualOverrides = {};
+                const keyNama = (item.nama || '').trim().toLowerCase();
+                tp.manualOverrides[keyNama] = info.newVal;
+            });
+
+            tutupModalPerbaikanTP();
+            saveLocalBackup();
+            renderTable();
+            document.getElementById('btnUndoPerbaikan').style.display = 'inline-flex';
+            setStatus(`Perbaikan nilai diterapkan: ${info.matches.length} nilai (${info.studentCount} siswa) pada rentang ${formatAngka(info.minVal)}–${formatAngka(info.maxVal)} diubah menjadi ${formatAngka(info.newVal)}. Klik "Simpan ke Google Sheet" untuk menyimpan permanen.`, 'ok');
+            showToast(`${info.matches.length} nilai TP diperbaiki menjadi ${formatAngka(info.newVal)}`, "success");
+        }
+
+        function undoPerbaikanTerakhir() {
+            if (!lastPerbaikanSnapshot || lastPerbaikanSnapshot.length !== tpList.length) return;
+            tpList.forEach((tp, idx) => {
+                tp.manualOverrides = { ...lastPerbaikanSnapshot[idx] };
+            });
+            lastPerbaikanSnapshot = null;
+            document.getElementById('btnUndoPerbaikan').style.display = 'none';
+            saveLocalBackup();
+            renderTable();
+            setStatus("Generate perbaikan nilai terakhir berhasil dibatalkan.", 'ok');
+            showToast("Perbaikan nilai terakhir dibatalkan");
         }
     </script>
 </body>
