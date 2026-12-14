@@ -23,6 +23,8 @@
             --emerald-soft: #ecfdf5;
             --amber: #d97706;
             --amber-soft: #fffbeb;
+            --purple: #7c3aed;
+            --purple-soft: #f5f3ff;
             --danger: #dc2626;
             --danger-dark: #b91c1c;
             --bg-below-kkm: #fee2e2;
@@ -258,6 +260,17 @@
             box-shadow: none;
         }
         .btn-danger-soft:hover { background: #fee2e2; }
+        .btn-amber-soft {
+            background: #fffbeb;
+            color: #b45309;
+            border: 1px solid #fde68a;
+            box-shadow: none;
+            font-size: 11.5px;
+            padding: 6px 10px;
+            width: 100%;
+            margin-top: 8px;
+        }
+        .btn-amber-soft:hover { background: #fef3c7; }
 
         .status-bar {
             margin-top: 12px;
@@ -269,7 +282,7 @@
         .status-bar.ok { color: var(--emerald-dark); }
         .status-bar.err { color: var(--danger-dark); }
 
-        /* KPI SUMMARY CARDS (LAYAR SAJA) */
+        /* KPI SUMMARY CARDS */
         .kpi-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
@@ -346,11 +359,46 @@
             text-align: center;
             font-size: 17px;
             font-weight: 800;
-            margin: 14px 0 18px;
+            margin: 14px 0 14px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             color: #0f172a;
         }
+
+        .edit-tip-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 9px 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            font-size: 11.5px;
+            color: #475569;
+        }
+        .legend-items {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .legend-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 600;
+        }
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+        .dot-kkm { background: #fee2e2; border: 1px solid #dc2626; }
+        .dot-edited { background: #fef3c7; border: 1px solid #d97706; }
 
         .empty-tp-hint {
             padding: 14px 16px;
@@ -382,10 +430,11 @@
         table.data-table th, table.data-table td {
             border-right: 1px solid #94a3b8;
             border-bottom: 1px solid #94a3b8;
-            padding: 8px 7px;
+            padding: 6px 6px;
             text-align: center;
             vertical-align: middle;
             background-color: #ffffff;
+            position: relative;
         }
         table.data-table th:last-child, table.data-table td:last-child {
             border-right: none;
@@ -443,7 +492,74 @@
             color: #0f172a;
             border-top: 1.5px solid var(--border-table);
             border-bottom: none;
+            padding: 8px 7px;
         }
+
+        /* EDITABLE TP CELL INPUT */
+        td.tp-score-cell {
+            padding: 2px 3px !important;
+        }
+        .tp-score-input {
+            width: 100%;
+            min-width: 58px;
+            padding: 6px 4px;
+            border: 1.5px solid transparent;
+            border-radius: 6px;
+            background: transparent;
+            text-align: center;
+            font-family: inherit;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: inherit;
+            transition: all 0.15s ease;
+            -moz-appearance: textfield;
+        }
+        .tp-score-input::-webkit-outer-spin-button,
+        .tp-score-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .tp-score-input:hover {
+            border-color: #cbd5e1;
+            background: rgba(255, 255, 255, 0.7);
+        }
+        .tp-score-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+        .tp-score-input::placeholder {
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        /* Penanda sel yang diedit manual pada TP Otomatis */
+        td.is-override::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #d97706;
+            pointer-events: none;
+        }
+
+        .tp-mode-pill {
+            display: inline-block;
+            font-size: 9px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 999px;
+            margin-top: 3px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .pill-auto { background: #dbeafe; color: #1d4ed8; }
+        .pill-manual { background: #f3e8ff; color: #7e22ce; }
 
         .tp-header-tools {
             display: inline-flex;
@@ -464,7 +580,7 @@
         .tp-tool-btn:hover { background: #ffffff; transform: none; box-shadow: none; }
         .tp-meta-badge {
             display: block;
-            margin-top: 4px;
+            margin-top: 3px;
             font-size: 9.5px;
             color: #64748b;
             font-weight: 500;
@@ -539,7 +655,7 @@
             background: #ffffff;
             border-radius: 18px;
             width: 100%;
-            max-width: 510px;
+            max-width: 520px;
             box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
             transform: scale(0.94);
             transition: transform 0.22s ease;
@@ -557,9 +673,62 @@
         }
         .ios-body {
             padding: 16px 22px 18px;
-            max-height: 70vh;
+            max-height: 72vh;
             overflow-y: auto;
         }
+
+        /* MODE SWITCHER DI MODAL TAMBAH TP */
+        .mode-switcher {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .mode-option {
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 11px 12px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            background: #f8fafc;
+            text-align: left;
+        }
+        .mode-option:hover {
+            border-color: #94a3b8;
+        }
+        .mode-option.active-auto {
+            border-color: var(--primary);
+            background: var(--primary-soft);
+        }
+        .mode-option.active-manual {
+            border-color: var(--purple);
+            background: var(--purple-soft);
+        }
+        .mode-opt-title {
+            font-weight: 800;
+            font-size: 12.5px;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .mode-opt-desc {
+            font-size: 10.5px;
+            color: #64748b;
+            margin-top: 3px;
+            line-height: 1.35;
+        }
+
+        .manual-info-box {
+            background: var(--purple-soft);
+            border: 1px solid #ddd6fe;
+            border-radius: 10px;
+            padding: 11px 13px;
+            font-size: 12px;
+            color: #5b21b6;
+            line-height: 1.5;
+        }
+
         .modal-field { margin-bottom: 14px; }
         .modal-field label {
             display: block;
@@ -713,6 +882,14 @@
             }
             table.data-table .col-rata { background-color: #f4f4f4 !important; color: #000 !important; }
             table.data-table tfoot td { background-color: #f0f0f0 !important; }
+            .tp-score-input {
+                border: none !important;
+                background: transparent !important;
+                padding: 2px !important;
+                font-size: 11px !important;
+                box-shadow: none !important;
+            }
+            td.is-override::after { display: none !important; }
             .below-kkm {
                 background-color: #ffcdd2 !important;
                 color: #b71c1c !important;
@@ -732,7 +909,7 @@
                 <div class="topbar-icon">📊</div>
                 <div>
                     <h1>Rekap Pembagian TP Per Soal</h1>
-                    <p>Hitung otomatis nilai rata-rata setiap Tujuan Pembelajaran &amp; sinkronisasi langsung ke Google Sheet</p>
+                    <p>Hitung otomatis dari Input Nilai Sumatif atau input nilai TP secara manual — semua nilai bisa diedit langsung</p>
                 </div>
             </div>
             <div class="topbar-actions">
@@ -864,9 +1041,17 @@
 
             <div class="title">REKAP PENILAIAN PER TUJUAN PEMBELAJARAN (TP)</div>
 
+            <div id="editTipBanner" class="edit-tip-banner no-print" style="display: none;">
+                <div>✏️ <strong>Tips:</strong> Klik langsung angka di sel TP mana saja untuk mengedit nilai (mendukung <strong>Paste dari Excel</strong> &amp; tombol <strong>Enter / Panah</strong>). Pada TP Otomatis, kosongkan sel untuk mengembalikan nilai asli.</div>
+                <div class="legend-items">
+                    <span class="legend-chip"><span class="legend-dot dot-kkm"></span> Di bawah KKM</span>
+                    <span class="legend-chip"><span class="legend-dot dot-edited"></span> Diedit manual</span>
+                </div>
+            </div>
+
             <div id="emptyTpHint" class="empty-tp-hint no-print" style="display: none;">
                 <span>💡</span>
-                <div>Belum ada TP yang ditambahkan. Klik tombol <strong>➕ 2. Tambah TP</strong> di atas untuk menambahkan kolom TP 1, TP 2, dan seterusnya.</div>
+                <div>Belum ada TP yang ditambahkan. Klik tombol <strong>➕ 2. Tambah TP</strong> untuk menambahkan kolom TP (bisa <strong>Otomatis dari Input Nilai Sumatif</strong> atau <strong>Input Manual</strong>).</div>
             </div>
 
             <div class="table-wrapper">
@@ -898,35 +1083,68 @@
         <div class="ios-modal">
             <h3 class="ios-title" id="tpModalTitle">Tambah TP Baru</h3>
             <div class="ios-body">
+                <div class="modal-field" style="margin-bottom: 10px;">
+                    <label>Pilih Sumber Nilai TP:</label>
+                    <div class="mode-switcher">
+                        <div class="mode-option active-auto" id="optModeAuto" onclick="pilihModeTP('otomatis')">
+                            <div class="mode-opt-title">🔗 Otomatis (Sumatif)</div>
+                            <div class="mode-opt-desc">Ambil &amp; hitung otomatis dari nomor soal di Input Nilai Sumatif</div>
+                        </div>
+                        <div class="mode-option" id="optModeManual" onclick="pilihModeTP('manual')">
+                            <div class="mode-opt-title">✍️ Input Manual</div>
+                            <div class="mode-opt-desc">Ketik / paste nilai siswa langsung di kolom TP tanpa soal sumatif</div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="modal-field">
                     <label for="tp_nama">Nama TP:</label>
                     <input type="text" id="tp_nama" placeholder="Contoh: Memahami ide pokok paragraf">
                 </div>
 
-                <div class="modal-field">
-                    <label for="tp_jenis_ujian">Jenis Ujian (diambil dari Input Nilai Sumatif):</label>
-                    <select id="tp_jenis_ujian" onchange="onExamSelectedInModal()">
-                        <option value="">-- Pilih Jenis Ujian --</option>
-                    </select>
-                    <div class="modal-hint">Daftar ini ditarik otomatis dari ujian yang sudah disimpan di halaman Input Nilai Sumatif.</div>
-                </div>
-
-                <div id="examInfoBox" class="exam-info-box" style="display: none;"></div>
-
-                <div class="modal-field">
-                    <label for="tp_nomor_soal">Nomor Soal sesuai TP:</label>
-                    <input type="text" id="tp_nomor_soal" placeholder="Contoh: 1, 11, 17, 18, 26 atau 1-5, 11" oninput="updateSoalPreview()">
-                    <div class="modal-hint">Pisahkan dengan koma (<code>1,11,17,18,26</code>) atau rentang (<code>1-5,11</code>).</div>
-                </div>
-
-                <div id="soalPreviewBox" class="soal-preview-box" style="display: none;">
-                    <div class="soal-preview-title">
-                        <span>Rincian &amp; Skor Maksimal Soal:</span>
-                        <span id="previewTotalMax" style="color: #1d4ed8;">Total Skor Maks: 0</span>
+                <!-- BAGIAN MODE OTOMATIS -->
+                <div id="sectionModeAuto">
+                    <div class="modal-field">
+                        <label for="tp_jenis_ujian">Jenis Ujian (diambil dari Input Nilai Sumatif):</label>
+                        <select id="tp_jenis_ujian" onchange="onExamSelectedInModal()">
+                            <option value="">-- Pilih Jenis Ujian --</option>
+                        </select>
+                        <div class="modal-hint">Daftar ini ditarik otomatis dari ujian yang sudah disimpan di halaman Input Nilai Sumatif.</div>
                     </div>
-                    <div id="soalChipGrid" class="soal-chip-grid"></div>
-                    <div class="modal-hint" style="margin-top: 6px;">
-                        PG otomatis maks 1, PGK mengikuti bobot kunci, Isian &amp; Esai otomatis mendeteksi nilai tertinggi kelas (dapat diubah manual).
+
+                    <div id="examInfoBox" class="exam-info-box" style="display: none;"></div>
+
+                    <div class="modal-field">
+                        <label for="tp_nomor_soal">Nomor Soal sesuai TP:</label>
+                        <input type="text" id="tp_nomor_soal" placeholder="Contoh: 1, 11, 17, 18, 26 atau 1-5, 11" oninput="updateSoalPreview()">
+                        <div class="modal-hint">Pisahkan dengan koma (<code>1,11,17,18,26</code>) atau rentang (<code>1-5,11</code>).</div>
+                    </div>
+
+                    <div id="soalPreviewBox" class="soal-preview-box" style="display: none;">
+                        <div class="soal-preview-title">
+                            <span>Rincian &amp; Skor Maksimal Soal:</span>
+                            <span id="previewTotalMax" style="color: #1d4ed8;">Total Skor Maks: 0</span>
+                        </div>
+                        <div id="soalChipGrid" class="soal-chip-grid"></div>
+                        <div class="modal-hint" style="margin-top: 6px;">
+                            PG otomatis maks 1, PGK mengikuti bobot kunci, Isian &amp; Esai otomatis mendeteksi nilai tertinggi kelas (dapat diubah manual).
+                        </div>
+                    </div>
+
+                    <button type="button" id="btnResetOverrideCol" class="btn-amber-soft" style="display: none;" onclick="resetOverrideKolomIni()">
+                        ↺ Kembalikan Semua Nilai Editan Manual di TP Ini ke Nilai Otomatis
+                    </button>
+                </div>
+
+                <!-- BAGIAN MODE MANUAL -->
+                <div id="sectionModeManual" style="display: none;">
+                    <div class="modal-field">
+                        <label for="tp_keterangan_manual">Keterangan / Sumber Penilaian (Opsional):</label>
+                        <input type="text" id="tp_keterangan_manual" placeholder="Contoh: Penilaian Praktik / Tugas Harian / Lisan">
+                    </div>
+                    <div class="manual-info-box">
+                        ✍️ <strong>Mode Input Manual Aktif</strong><br>
+                        Kolom TP ini tidak terikat dengan halaman Input Nilai Sumatif. Setelah klik <strong>Oke</strong>, Anda dapat langsung mengetik atau <em>copy-paste</em> nilai siswa dari Excel ke kolom TP ini.
                     </div>
                 </div>
             </div>
@@ -961,6 +1179,7 @@
         let examCache = {};
         let tpList = [];
         let editingTpIndex = -1;
+        let currentModalMode = 'otomatis';
         let tempCustomMax = {};
 
         function setSyncBadge(state, text) {
@@ -1060,6 +1279,20 @@
             return `rekap_tp_v2_${kls}_${mapel}_${tahun}`;
         }
 
+        function normalizeTpList(list) {
+            return (Array.isArray(list) ? list : []).map(tp => ({
+                id: tp.id || Date.now() + Math.random(),
+                mode: tp.mode || 'otomatis',
+                nama: tp.nama || '',
+                jenisUjian: tp.jenisUjian || '',
+                nomorSoalStr: tp.nomorSoalStr || '',
+                soalNumbers: Array.isArray(tp.soalNumbers) ? tp.soalNumbers : [],
+                customMaxScores: tp.customMaxScores && typeof tp.customMaxScores === 'object' ? tp.customMaxScores : {},
+                keteranganManual: tp.keteranganManual || '',
+                manualOverrides: tp.manualOverrides && typeof tp.manualOverrides === 'object' ? tp.manualOverrides : {}
+            }));
+        }
+
         function saveLocalBackup() {
             const kls = document.getElementById('kelas').value;
             if (!kls) return;
@@ -1079,7 +1312,6 @@
             const kelas = document.getElementById('kelas').value.trim();
             const tahun = document.getElementById('tahun').value.trim();
 
-            // 1. Coba tarik dari Google Sheet terlebih dahulu
             if (mapel && kelas && tahun) {
                 try {
                     const url = `${GAS_URL}?action=get_rekap_tp&mapel=${encodeURIComponent(mapel)}&kelas=${encodeURIComponent(kelas)}&tahun=${encodeURIComponent(tahun)}`;
@@ -1092,9 +1324,9 @@
                         if (d.jabatan) document.getElementById('input_jabatan').value = d.jabatan;
                         if (d.nama_guru) document.getElementById('input_nama_guru').value = d.nama_guru;
                         if (d.nip) document.getElementById('input_nip').value = d.nip;
-                        tpList = Array.isArray(d.tp_list) ? d.tp_list : [];
+                        tpList = normalizeTpList(d.tp_list);
 
-                        const uniqueExams = [...new Set(tpList.map(t => t.jenisUjian).filter(Boolean))];
+                        const uniqueExams = [...new Set(tpList.filter(t => t.mode !== 'manual' && t.jenisUjian).map(t => t.jenisUjian))];
                         for (const judul of uniqueExams) {
                             await fetchExamData(judul);
                         }
@@ -1105,7 +1337,6 @@
                 }
             }
 
-            // 2. Fallback ke localStorage
             try {
                 const raw = localStorage.getItem(getStorageKey());
                 if (raw) {
@@ -1114,9 +1345,9 @@
                     if (parsed.jabatan) document.getElementById('input_jabatan').value = parsed.jabatan;
                     if (parsed.nama_guru) document.getElementById('input_nama_guru').value = parsed.nama_guru;
                     if (parsed.nip) document.getElementById('input_nip').value = parsed.nip;
-                    tpList = Array.isArray(parsed.tpList) ? parsed.tpList : [];
+                    tpList = normalizeTpList(parsed.tpList);
 
-                    const uniqueExams = [...new Set(tpList.map(t => t.jenisUjian).filter(Boolean))];
+                    const uniqueExams = [...new Set(tpList.filter(t => t.mode !== 'manual' && t.jenisUjian).map(t => t.jenisUjian))];
                     for (const judul of uniqueExams) {
                         await fetchExamData(judul);
                     }
@@ -1152,7 +1383,7 @@
         function onKkmChanged() {
             syncHeaderLabels();
             saveLocalBackup();
-            renderTable();
+            updateAllDerivedUI();
         }
 
         async function muatSiswaKelas() {
@@ -1301,14 +1532,15 @@
             return { type: 'INVALID', idx: -1, defaultMax: 0 };
         }
 
-        function hitungSkorSiswaTP(siswaNama, tp) {
+        // Hitung nilai otomatis murni (tanpa override)
+        function hitungNilaiOtomatisTP(siswaNama, tp) {
             const mapel = document.getElementById('mapel').value.trim();
             const kelas = document.getElementById('kelas').value.trim();
             const tahun = document.getElementById('tahun').value.trim();
             const examObj = examCache[`${mapel}|${kelas}|${tahun}|${tp.jenisUjian}`];
 
             if (!examObj || !examObj.found) {
-                return { nilai: null, earned: 0, max: 0, detail: 'Data ujian belum ditemukan untuk Mapel/Kelas/Tahun ini.' };
+                return { nilai: null, earned: 0, max: 0, detail: 'Data ujian belum ditemukan untuk Mapel/Kelas/Tahun ini. Anda tetap bisa mengetik nilai manual.' };
             }
 
             const rec = examObj.dataMap[(siswaNama || '').trim().toLowerCase()];
@@ -1318,7 +1550,7 @@
             let totalMax = 0;
             const detailParts = [];
 
-            tp.soalNumbers.forEach(q => {
+            (tp.soalNumbers || []).forEach(q => {
                 const meta = getQuestionMeta(examObj, q);
                 if (meta.type === 'INVALID') return;
 
@@ -1354,18 +1586,73 @@
             };
         }
 
+        // Ambil nilai final siswa untuk 1 TP (mempertimbangkan mode manual & editan manual)
+        function getNilaiFinalSiswaTP(siswaNama, tp) {
+            const keyNama = (siswaNama || '').trim().toLowerCase();
+            const overrides = tp.manualOverrides || {};
+            const hasOverride = Object.prototype.hasOwnProperty.call(overrides, keyNama) &&
+                                overrides[keyNama] !== null &&
+                                overrides[keyNama] !== '' &&
+                                !isNaN(parseFloat(overrides[keyNama]));
+
+            if (tp.mode === 'manual') {
+                if (hasOverride) {
+                    const val = parseFloat(overrides[keyNama]);
+                    return { nilai: val, isOverride: false, detail: `Input Manual: ${formatAngka(val)}` };
+                }
+                return { nilai: null, isOverride: false, detail: 'Belum diisi (ketik nilai manual di sini)' };
+            }
+
+            // Mode otomatis
+            const autoRes = hitungNilaiOtomatisTP(siswaNama, tp);
+            if (hasOverride) {
+                const val = parseFloat(overrides[keyNama]);
+                const autoStr = autoRes.nilai !== null ? formatAngka(autoRes.nilai) : '-';
+                return {
+                    nilai: val,
+                    isOverride: true,
+                    autoNilai: autoRes.nilai,
+                    detail: `Diedit manual: ${formatAngka(val)} (Nilai otomatis: ${autoStr}). Kosongkan sel untuk kembali ke otomatis.`
+                };
+            }
+            return {
+                nilai: autoRes.nilai,
+                isOverride: false,
+                autoNilai: autoRes.nilai,
+                detail: autoRes.detail
+            };
+        }
+
         function formatAngka(num) {
             if (num === null || num === undefined || isNaN(num)) return '-';
             return Number.isInteger(num) ? String(num) : (Math.round(num * 10) / 10).toFixed(1).replace(/\.0$/, '');
         }
 
+        // === MODAL TAMBAH / EDIT TP ===
+        function pilihModeTP(mode) {
+            currentModalMode = mode;
+            const optAuto = document.getElementById('optModeAuto');
+            const optManual = document.getElementById('optModeManual');
+            const secAuto = document.getElementById('sectionModeAuto');
+            const secManual = document.getElementById('sectionModeManual');
+
+            optAuto.classList.remove('active-auto');
+            optManual.classList.remove('active-manual');
+
+            if (mode === 'manual') {
+                optManual.classList.add('active-manual');
+                secAuto.style.display = 'none';
+                secManual.style.display = 'block';
+            } else {
+                optAuto.classList.add('active-auto');
+                secAuto.style.display = 'block';
+                secManual.style.display = 'none';
+            }
+        }
+
         function bukaModalTambahTP(editIdx = -1) {
             if (!document.getElementById('kelas').value) {
                 showAlertModal("Kelas Belum Dipilih", "Pilih Kelas terlebih dahulu sebelum menambah TP.");
-                return;
-            }
-            if (!document.getElementById('mapel').value.trim() || !document.getElementById('tahun').value.trim()) {
-                showAlertModal("Lengkapi Filter", "Harap isi Mata Pelajaran dan Tahun Ajaran terlebih dahulu agar data nilai ujian dapat ditarik dengan tepat.");
                 return;
             }
 
@@ -1376,29 +1663,50 @@
             const namaEl = document.getElementById('tp_nama');
             const ujianEl = document.getElementById('tp_jenis_ujian');
             const soalEl = document.getElementById('tp_nomor_soal');
+            const ketManualEl = document.getElementById('tp_keterangan_manual');
+            const btnResetOverride = document.getElementById('btnResetOverrideCol');
 
             if (editIdx >= 0) {
                 const tp = tpList[editIdx];
                 titleEl.innerText = `Edit TP ${editIdx + 1}`;
-                namaEl.value = tp.nama;
-                ujianEl.value = tp.jenisUjian;
-                soalEl.value = tp.nomorSoalStr;
+                namaEl.value = tp.nama || '';
+                ujianEl.value = tp.jenisUjian || '';
+                soalEl.value = tp.nomorSoalStr || '';
+                ketManualEl.value = tp.keteranganManual || '';
                 tempCustomMax = { ...(tp.customMaxScores || {}) };
+                pilihModeTP(tp.mode === 'manual' ? 'manual' : 'otomatis');
+
+                const overrideCount = Object.keys(tp.manualOverrides || {}).length;
+                btnResetOverride.style.display = (tp.mode !== 'manual' && overrideCount > 0) ? 'inline-flex' : 'none';
             } else {
                 titleEl.innerText = `Tambah TP ${tpList.length + 1}`;
                 namaEl.value = '';
-                ujianEl.value = tpList.length > 0 ? tpList[tpList.length - 1].jenisUjian : '';
+                const lastAutoTp = [...tpList].reverse().find(t => t.mode !== 'manual' && t.jenisUjian);
+                ujianEl.value = lastAutoTp ? lastAutoTp.jenisUjian : '';
                 soalEl.value = '';
+                ketManualEl.value = '';
+                btnResetOverride.style.display = 'none';
+                pilihModeTP('otomatis');
             }
 
             document.getElementById('tpModalOverlay').classList.add('active');
-            if (ujianEl.value) {
+            if (currentModalMode === 'otomatis' && ujianEl.value) {
                 onExamSelectedInModal();
             } else {
                 document.getElementById('examInfoBox').style.display = 'none';
                 document.getElementById('soalPreviewBox').style.display = 'none';
             }
             setTimeout(() => namaEl.focus(), 100);
+        }
+
+        function resetOverrideKolomIni() {
+            if (editingTpIndex < 0) return;
+            if (!confirm("Kembalikan semua nilai yang pernah diedit manual di kolom TP ini ke hasil hitung otomatis?")) return;
+            tpList[editingTpIndex].manualOverrides = {};
+            document.getElementById('btnResetOverrideCol').style.display = 'none';
+            saveLocalBackup();
+            renderTable();
+            showToast("Nilai TP dikembalikan ke hitungan otomatis", "success");
         }
 
         function tutupModalTP() {
@@ -1503,10 +1811,41 @@
 
         async function simpanTP() {
             const nama = document.getElementById('tp_nama').value.trim();
+            if (!nama) return showAlertModal("Nama TP Kosong", "Harap isi Nama TP terlebih dahulu.");
+
+            const existingOverrides = editingTpIndex >= 0 ? { ...(tpList[editingTpIndex].manualOverrides || {}) } : {};
+
+            if (currentModalMode === 'manual') {
+                const ket = document.getElementById('tp_keterangan_manual').value.trim();
+                const tpObj = {
+                    id: editingTpIndex >= 0 ? tpList[editingTpIndex].id : Date.now(),
+                    mode: 'manual',
+                    nama,
+                    jenisUjian: '',
+                    nomorSoalStr: '',
+                    soalNumbers: [],
+                    customMaxScores: {},
+                    keteranganManual: ket,
+                    manualOverrides: existingOverrides
+                };
+
+                if (editingTpIndex >= 0) tpList[editingTpIndex] = tpObj;
+                else tpList.push(tpObj);
+
+                tutupModalTP();
+                syncHeaderLabels();
+                saveLocalBackup();
+                renderTable();
+                showToast(editingTpIndex >= 0 ? "TP Manual diperbarui" : "TP Manual ditambahkan — silakan ketik nilai di tabel", "success");
+                return;
+            }
+
+            // Mode Otomatis
+            if (!document.getElementById('mapel').value.trim() || !document.getElementById('tahun').value.trim()) {
+                return showAlertModal("Lengkapi Filter", "Untuk mode Otomatis, harap isi Mata Pelajaran dan Tahun Ajaran terlebih dahulu (atau pilih mode Input Manual).");
+            }
             const jenisUjian = document.getElementById('tp_jenis_ujian').value;
             const nomorSoalStr = document.getElementById('tp_nomor_soal').value.trim();
-
-            if (!nama) return showAlertModal("Nama TP Kosong", "Harap isi Nama TP terlebih dahulu.");
             if (!jenisUjian) return showAlertModal("Jenis Ujian Kosong", "Harap pilih Jenis Ujian terlebih dahulu.");
             const soalNumbers = parseSoalNumbers(nomorSoalStr);
             if (soalNumbers.length === 0) return showAlertModal("Nomor Soal Kosong", "Masukkan minimal 1 nomor soal yang valid (misal: 1,11,17,18,26).");
@@ -1518,12 +1857,15 @@
             try {
                 await fetchExamData(jenisUjian);
                 const tpObj = {
-                    id: Date.now(),
+                    id: editingTpIndex >= 0 ? tpList[editingTpIndex].id : Date.now(),
+                    mode: 'otomatis',
                     nama,
                     jenisUjian,
                     nomorSoalStr,
                     soalNumbers,
-                    customMaxScores: { ...tempCustomMax }
+                    customMaxScores: { ...tempCustomMax },
+                    keteranganManual: '',
+                    manualOverrides: existingOverrides
                 };
 
                 if (editingTpIndex >= 0) tpList[editingTpIndex] = tpObj;
@@ -1561,9 +1903,158 @@
             showToast("Semua TP direset");
         }
 
+        // === EDIT LANGSUNG SEL NILAI PER TP ===
+        function onCellScoreInput(sIdx, tpIdx, inputEl) {
+            const siswa = dataSiswa[sIdx];
+            const tp = tpList[tpIdx];
+            if (!siswa || !tp) return;
+
+            const keyNama = (siswa.nama || '').trim().toLowerCase();
+            if (!tp.manualOverrides) tp.manualOverrides = {};
+
+            const raw = inputEl.value.trim();
+            if (raw === '') {
+                delete tp.manualOverrides[keyNama];
+            } else {
+                const num = parseFloat(raw);
+                if (!isNaN(num)) {
+                    tp.manualOverrides[keyNama] = num;
+                }
+            }
+
+            saveLocalBackup();
+            updateAllDerivedUI(sIdx, tpIdx, false);
+        }
+
+        function onCellScoreBlur(sIdx, tpIdx, inputEl) {
+            const siswa = dataSiswa[sIdx];
+            const tp = tpList[tpIdx];
+            if (!siswa || !tp) return;
+
+            const raw = inputEl.value.trim();
+            if (raw === '' && tp.mode !== 'manual') {
+                // Kembalikan tampilan ke nilai otomatis
+                const finalRes = getNilaiFinalSiswaTP(siswa.nama, tp);
+                inputEl.value = finalRes.nilai !== null ? formatAngka(finalRes.nilai) : '';
+            }
+            updateAllDerivedUI(sIdx, tpIdx, true);
+        }
+
+        function onCellKeyDown(e, sIdx, tpIdx) {
+            if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                const next = document.querySelector(`.tp-score-input[data-s="${sIdx + 1}"][data-tp="${tpIdx}"]`);
+                if (next) { next.focus(); next.select(); }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                const prev = document.querySelector(`.tp-score-input[data-s="${sIdx - 1}"][data-tp="${tpIdx}"]`);
+                if (prev) { prev.focus(); prev.select(); }
+            }
+        }
+
+        // Paste multi-sel dari Excel ke kolom TP
+        document.addEventListener('paste', function(e) {
+            const active = document.activeElement;
+            if (!active || !active.classList.contains('tp-score-input')) return;
+
+            const pasteText = (e.clipboardData || window.clipboardData).getData('text');
+            if (!pasteText || (!pasteText.includes('\n') && !pasteText.includes('\t'))) return;
+
+            e.preventDefault();
+            const startS = parseInt(active.dataset.s, 10);
+            const startTp = parseInt(active.dataset.tp, 10);
+            const rows = pasteText.trim().split(/\r\n|\n|\r/);
+
+            rows.forEach((rowStr, rOff) => {
+                const cols = rowStr.split('\t');
+                cols.forEach((cellVal, cOff) => {
+                    const targetS = startS + rOff;
+                    const targetTp = startTp + cOff;
+                    const inp = document.querySelector(`.tp-score-input[data-s="${targetS}"][data-tp="${targetTp}"]`);
+                    if (inp && dataSiswa[targetS] && tpList[targetTp]) {
+                        const cleaned = cellVal.trim().replace(',', '.');
+                        const num = parseFloat(cleaned);
+                        const keyNama = (dataSiswa[targetS].nama || '').trim().toLowerCase();
+                        if (!tpList[targetTp].manualOverrides) tpList[targetTp].manualOverrides = {};
+                        if (!isNaN(num)) {
+                            tpList[targetTp].manualOverrides[keyNama] = num;
+                            inp.value = formatAngka(num);
+                        } else if (cleaned === '') {
+                            delete tpList[targetTp].manualOverrides[keyNama];
+                            inp.value = '';
+                        }
+                    }
+                });
+            });
+
+            saveLocalBackup();
+            updateAllDerivedUI();
+            showToast(`Berhasil paste ${rows.length} baris nilai`, "success");
+        });
+
+        // Update warna KKM, rata-rata, footer & statistik tanpa render ulang seluruh tabel
+        function updateAllDerivedUI() {
+            const kkm = parseFloat(document.getElementById('kkm').value) || 0;
+            const tpSums = new Array(tpList.length).fill(0);
+            const tpCounts = new Array(tpList.length).fill(0);
+            const studentAverages = [];
+
+            dataSiswa.forEach((siswa, sIdx) => {
+                let sumTP = 0, validTP = 0;
+
+                tpList.forEach((tp, tpIdx) => {
+                    const res = getNilaiFinalSiswaTP(siswa.nama, tp);
+                    const td = document.getElementById(`cell_${sIdx}_${tpIdx}`);
+                    if (td) {
+                        td.title = res.detail;
+                        td.classList.toggle('is-override', !!res.isOverride);
+                        td.classList.toggle('below-kkm', res.nilai !== null && res.nilai < kkm);
+                    }
+                    if (res.nilai !== null) {
+                        sumTP += res.nilai;
+                        validTP++;
+                        tpSums[tpIdx] += res.nilai;
+                        tpCounts[tpIdx]++;
+                    }
+                });
+
+                const avgTd = document.getElementById(`avg_siswa_${sIdx}`);
+                if (validTP > 0) {
+                    const avg = sumTP / validTP;
+                    studentAverages.push({ nama: siswa.nama, avg });
+                    if (avgTd) {
+                        avgTd.innerText = formatAngka(avg);
+                        avgTd.classList.toggle('below-kkm', avg < kkm);
+                    }
+                } else if (avgTd) {
+                    avgTd.innerText = '-';
+                    avgTd.classList.remove('below-kkm');
+                }
+            });
+
+            tpList.forEach((_, idx) => {
+                const tfootTd = document.getElementById(`tfoot_tp_${idx}`);
+                if (tfootTd) {
+                    const avgTp = tpCounts[idx] > 0 ? tpSums[idx] / tpCounts[idx] : null;
+                    tfootTd.innerText = formatAngka(avgTp);
+                }
+            });
+
+            const grandTd = document.getElementById('tfoot_grand_avg');
+            if (grandTd) {
+                const grandAvg = studentAverages.length > 0
+                    ? studentAverages.reduce((a, b) => a + b.avg, 0) / studentAverages.length
+                    : null;
+                grandTd.innerText = formatAngka(grandAvg);
+            }
+
+            hitungStatistikKelas(studentAverages, kkm);
+        }
+
         function renderTable() {
             const kkm = parseFloat(document.getElementById('kkm').value) || 0;
             document.getElementById('emptyTpHint').style.display = tpList.length === 0 ? 'flex' : 'none';
+            document.getElementById('editTipBanner').style.display = tpList.length > 0 ? 'flex' : 'none';
 
             let html = `<table class="data-table" id="tabelRekapTP"><thead>`;
             html += `<tr>
@@ -1583,10 +2074,20 @@
             html += `<th rowspan="2" class="col-rata">NILAI<br>RATA-RATA</th></tr>`;
             html += `<tr class="tp-desc-row">`;
             tpList.forEach(tp => {
-                html += `<th>
-                    <div>${escapeHtml(tp.nama)}</div>
-                    <span class="tp-meta-badge no-print">${escapeHtml(tp.jenisUjian)}<br>Soal: ${escapeHtml(tp.nomorSoalStr)}</span>
-                </th>`;
+                if (tp.mode === 'manual') {
+                    const ketText = tp.keteranganManual ? `<br>${escapeHtml(tp.keteranganManual)}` : '';
+                    html += `<th>
+                        <div>${escapeHtml(tp.nama)}</div>
+                        <span class="tp-mode-pill pill-manual no-print">Manual</span>
+                        <span class="tp-meta-badge no-print">${ketText ? escapeHtml(tp.keteranganManual) : 'Input nilai langsung'}</span>
+                    </th>`;
+                } else {
+                    html += `<th>
+                        <div>${escapeHtml(tp.nama)}</div>
+                        <span class="tp-mode-pill pill-auto no-print">Otomatis</span>
+                        <span class="tp-meta-badge no-print">${escapeHtml(tp.jenisUjian)}<br>Soal: ${escapeHtml(tp.nomorSoalStr)}</span>
+                    </th>`;
+                }
             });
             html += `</tr></thead><tbody>`;
 
@@ -1601,26 +2102,39 @@
 
                 let sumTP = 0, validTP = 0;
                 tpList.forEach((tp, tpIdx) => {
-                    const res = hitungSkorSiswaTP(siswa.nama, tp);
-                    if (res.nilai === null) {
-                        html += `<td title="${escapeHtml(res.detail)}">-</td>`;
-                    } else {
-                        const isBelow = res.nilai < kkm;
+                    const res = getNilaiFinalSiswaTP(siswa.nama, tp);
+                    const isBelow = res.nilai !== null && res.nilai < kkm;
+                    const clsList = ['tp-score-cell'];
+                    if (isBelow) clsList.push('below-kkm');
+                    if (res.isOverride) clsList.push('is-override');
+
+                    const valStr = res.nilai !== null ? formatAngka(res.nilai) : '';
+                    if (res.nilai !== null) {
                         sumTP += res.nilai;
                         validTP++;
                         tpSums[tpIdx] += res.nilai;
                         tpCounts[tpIdx]++;
-                        html += `<td class="${isBelow ? 'below-kkm' : ''}" title="${escapeHtml(res.detail)}">${formatAngka(res.nilai)}</td>`;
                     }
+
+                    html += `<td id="cell_${sIdx}_${tpIdx}" class="${clsList.join(' ')}" title="${escapeHtml(res.detail)}">
+                        <input type="number" step="0.1" min="0" max="100"
+                            class="tp-score-input"
+                            data-s="${sIdx}" data-tp="${tpIdx}"
+                            value="${valStr}"
+                            placeholder="-"
+                            oninput="onCellScoreInput(${sIdx}, ${tpIdx}, this)"
+                            onblur="onCellScoreBlur(${sIdx}, ${tpIdx}, this)"
+                            onkeydown="onCellKeyDown(event, ${sIdx}, ${tpIdx})">
+                    </td>`;
                 });
 
                 if (validTP > 0) {
                     const avg = sumTP / validTP;
                     const isAvgBelow = avg < kkm;
                     studentAverages.push({ nama: siswa.nama, avg });
-                    html += `<td class="col-rata ${isAvgBelow ? 'below-kkm' : ''}">${formatAngka(avg)}</td>`;
+                    html += `<td id="avg_siswa_${sIdx}" class="col-rata ${isAvgBelow ? 'below-kkm' : ''}">${formatAngka(avg)}</td>`;
                 } else {
-                    html += `<td class="col-rata">-</td>`;
+                    html += `<td id="avg_siswa_${sIdx}" class="col-rata">-</td>`;
                 }
 
                 html += `</tr>`;
@@ -1633,12 +2147,12 @@
                     <td colspan="2" style="text-align:right; padding-right:12px;">RATA-RATA PER TP</td>`;
                 tpList.forEach((_, idx) => {
                     const avgTp = tpCounts[idx] > 0 ? tpSums[idx] / tpCounts[idx] : null;
-                    html += `<td>${formatAngka(avgTp)}</td>`;
+                    html += `<td id="tfoot_tp_${idx}">${formatAngka(avgTp)}</td>`;
                 });
                 const grandAvg = studentAverages.length > 0
                     ? studentAverages.reduce((a, b) => a + b.avg, 0) / studentAverages.length
                     : null;
-                html += `<td>${formatAngka(grandAvg)}</td></tr></tfoot>`;
+                html += `<td id="tfoot_grand_avg">${formatAngka(grandAvg)}</td></tr></tfoot>`;
             }
 
             html += `</table>`;
@@ -1691,7 +2205,6 @@
             document.getElementById('stat_persen_tuntas').innerText = `${persenTuntas}%`;
             document.getElementById('stat_belum').innerText = belum;
 
-            // Update KPI Cards
             document.getElementById('kpi_rata').innerText = formatAngka(rata);
             document.getElementById('kpi_tinggi').innerText = formatAngka(tertinggi);
             document.getElementById('kpi_rendah').innerText = formatAngka(terendah);
@@ -1723,11 +2236,10 @@
             setSyncBadge('loading', 'Menyimpan ke Sheet...');
             setStatus("Mengirim data rekap TP ke Google Sheet...");
 
-            // Susun data nilai siswa untuk disimpan
             const rekapSiswa = dataSiswa.map(siswa => {
                 let sum = 0, cnt = 0;
                 const nilaiTp = tpList.map(tp => {
-                    const res = hitungSkorSiswaTP(siswa.nama, tp);
+                    const res = getNilaiFinalSiswaTP(siswa.nama, tp);
                     if (res.nilai !== null) {
                         sum += res.nilai;
                         cnt++;
@@ -1770,7 +2282,7 @@
                     saveLocalBackup();
                     setSyncBadge('ok', 'Tersimpan di Sheet');
                     setStatus(result.message || "Data Rekap TP berhasil disimpan ke Google Sheet.", 'ok');
-                    showAlertModal("Berhasil Disimpan ✅", "Rekap pembagian TP dan nilai siswa telah tersimpan di Google Sheet (tab 'Database Rekap TP' dan 'Rekap TP Nilai Siswa').");
+                    showAlertModal("Berhasil Disimpan ✅", "Rekap pembagian TP (termasuk TP manual & nilai yang diedit) telah tersimpan di Google Sheet.");
                 } else {
                     setSyncBadge('error', 'Gagal menyimpan');
                     setStatus("Gagal menyimpan: " + (result.message || "Kesalahan tidak diketahui"), 'err');
@@ -1795,7 +2307,7 @@
             dataSiswa.forEach((siswa, idx) => {
                 let sum = 0, cnt = 0;
                 const tpVals = tpList.map(tp => {
-                    const res = hitungSkorSiswaTP(siswa.nama, tp);
+                    const res = getNilaiFinalSiswaTP(siswa.nama, tp);
                     if (res.nilai !== null) { sum += res.nilai; cnt++; return formatAngka(res.nilai); }
                     return '';
                 });
