@@ -48,8 +48,6 @@ async function loadRapor(kelas) {
       const a = A[sm]?.[s.id] || {};
       s.sem[sm] = { rows, jumlah: j, rata: c ? Math.round(j / c) : null, sakit: a.sakit || 0, izin: a.izin || 0, alpa: a.alpa || 0, catatan: a.catatan || '', keputusan: a.keputusan || '', ada: c > 0 };
     });
-    let r = 0, prev = null;
-    [...res].sort((a, b) => b.sem[sm].jumlah - a.sem[sm].jumlah).forEach((s, i) => { const t = s.sem[sm].jumlah; if (t !== prev) r = i + 1; prev = t; s.sem[sm].rank = t > 0 ? r : null; });
   }
   const logo = (chk(await sb.from('setting').select('v').eq('k', 'logo').maybeSingle()))?.v || '';
   return { cfg: CFG, kelas, wali: W?.nama || '', logo, siswa: res };
@@ -74,8 +72,7 @@ function half(s,sm,d){
   <tr><td>Alamat</td><td colspan="3">: ${esc(c.alamat)} </td></tr></table>
   <table class="nl"><tr><th style="width:4%">No</th><th style="width:20%">Mata Pelajaran</th><th style="width:6%">KKM</th><th style="width:7%">Nilai</th><th>Deskripsi Capaian Kompetensi</th><th style="width:8%">Rata-rata Kelas</th></tr>${rows}
   <tr class="tot"><td colspan="3">Jumlah Nilai</td><td class="c">${x.ada?x.jumlah:''}</td><td colspan="2"></td></tr>
-  <tr class="tot"><td colspan="3">Rata-rata Nilai</td><td class="c">${x.rata??''}</td><td colspan="2"></td></tr>
-  <tr class="tot"><td colspan="3">Peringkat</td><td class="c">${x.rank??''}</td><td colspan="2"></td></tr></table>
+  <tr class="tot"><td colspan="3">Rata-rata Nilai</td><td class="c">${x.rata??''}</td><td colspan="2"></td></tr></table>
   <div class="box"><h6>CATATAN</h6><p>${esc(x.catatan)}</p></div>
   <table class="ab" style="margin-top:4px;width:60%"><tr><th colspan="3">KETIDAKHADIRAN</th></tr><tr><td>1</td><td>Sakit</td><td>${x.sakit} hari</td></tr><tr><td>2</td><td>Izin</td><td>${x.izin} hari</td></tr><tr><td>3</td><td>Tanpa Keterangan</td><td>${x.alpa} hari</td></tr></table>
   ${sm==2?`<div class="box" style="margin-top:6px"><p><b>Keputusan:</b> Berdasarkan hasil belajar semester 1 dan 2, ${kelas6(d.kelas)?'siswa dinyatakan':'siswa ditetapkan'}: ${x.keputusan?`<b>${esc(x.keputusan)}</b>`:BLANK}</p></div>`:''}
