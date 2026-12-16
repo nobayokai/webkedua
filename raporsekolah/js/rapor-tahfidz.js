@@ -10,6 +10,8 @@ let KLS = [], KL = '', R;
   KL = KLS[0]; show();
 })();
 
+const normKelasTh = s => String(s || '').trim().toLowerCase();
+
 async function loadData(kelas) {
   const ta = CFG.tahun_ajaran, sm = +CFG.semester;
   const S = chk(await sb.from('siswa').select('id,nama,nisn,nis').eq('kelas', kelas).order('nama'));
@@ -26,7 +28,21 @@ async function loadData(kelas) {
     chk(await sb.from('tahfidz_target_siswa').select('*').eq('tahun', ta).eq('semester', sm).in('siswa_id', ids)).forEach(r => TSK[r.siswa_id] = r);
     chk(await sb.from('tahfidz_tahsin').select('*').eq('tahun', ta).eq('semester', sm).in('siswa_id', ids)).forEach(r => TS[r.siswa_id] = r);
   }
-  const guru = chk(await sb.from('profiles').select('nama,jabatan,kelas')).find(p => /tahfidz/i.test(p.jabatan || '') && (p.kelas || '').split(',').map(x => x.trim()).includes(kelas));
+
+  // Ambil daftar guru tahfidz untuk kelas ini (tidak sensitif huruf besar/kecil)
+  const allProf = chk(await sb.from('profiles').select('id,nama,jabatan,kelas'));
+  const semuaGuruTh = allProf.filter(p => /tahfidz/i.test(p.jabatan || ''));
+  const guruKelas = semuaGuruTh.filter(p => (p.kelas || '').split(',').map(normKelasTh).includes(normKelasTh(kelas)));
+
+  let daftarGuru = (guruKelas.length ? guruKelas : semuaGuruTh).map(p => (p.nama || '').trim()).filter(Boolean);
+  // Jika yang login adalah guru tahfidz (bukan admin), prioritaskan nama akun guru yang sedang login
+  const isGuruTh = !!ME.tahfidz && ME.role !== 'admin';
+  if (isGuruTh && ME.nama) {
+    daftarGuru = [ME.nama.trim(), ...daftarGuru];
+  }
+  daftarGuru = [...new Set(daftarGuru)];
+  const defaultGuru = (isGuruTh && ME.nama) ? ME.nama.trim() : (daftarGuru[0] || '');
+
   const logo = chk(await sb.from('setting').select('v').eq('k', 'logo').maybeSingle())?.v || '';
   const TK = ['tajwid', 'tartil', 'fashahah', 'adab'];
   const siswa = S.map(s => {
@@ -43,17 +59,29 @@ async function loadData(kelas) {
     return { ...s, list, val, t, pen, akhirH, akhirT, lengkap, khusus: !!TSK[s.id],
       status: !E.length ? 'Target belum diisi' : lengkap ? 'Lengkap' : `Hafalan ${filled}/${E.length}, bacaan ${tf}/4` };
   });
-  return { cfg: CFG, kelas, guru: guru?.nama || '', logo, siswa };
+  return { cfg: CFG, kelas, guru: defaultGuru, daftarGuru, logo, siswa };
 }
+
 async function show() {
   try { R = await loadData(KL); } catch (e) { return fail(e); }
   const ok = R.siswa.filter(s => s.lengkap).length;
-  $('#content').innerHTML = `<div class="card"><select style="max-width:220px;margin-bottom:10px" onchange="KL=this.value;show()">${KLS.map(k => `<option ${k == KL ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+  const optGuru = R.daftarGuru.length
+    ? R.daftarGuru.map(g => `<option value="${esc(g)}" ${g == R.guru ? 'selected' : ''}>${esc(g)}</option>`).join('')
+    : `<option value="">(Belum ada guru tahfidz)</option>`;
+
+  $('#content').innerHTML = `<div class="card">
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+    <div><label class="muted" style="display:block;font-size:12px;margin-bottom:4px">Kelas</label>
+      <select style="min-width:160px" onchange="KL=this.value;show()">${KLS.map(k => `<option ${k == KL ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
+    <div><label class="muted" style="display:block;font-size:12px;margin-bottom:4px">Nama Guru Tahfidz pada Rapor</label>
+      <select id="pilih-guru-th" style="min-width:230px" onchange="R.guru=this.value">${optGuru}</select></div>
+  </div>
   <p class="muted">Rapor Tahfidz Semester ${CFG.semester == 1 ? 'Ganjil' : 'Genap'} TA ${esc(CFG.tahun_ajaran)}. Rapor hanya bisa dicetak jika target hafalan sudah diisi, semua surah target sudah bernilai (0 jika belum hafal), dan keempat nilai bacaan terisi. Atur kertas F4 potret dan aktifkan "Background graphics".</p>
   <button class="btn" onclick="cetak(R.siswa.filter(s=>s.lengkap))" ${ok ? '' : 'disabled'}>Cetak Semua yang Lengkap (${ok})</button></div>
   <div class="card"><table class="tb"><tr><th>No</th><th>Nama</th><th>NIS</th><th>Status</th><th></th></tr>
   ${R.siswa.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.nama)}${s.khusus ? ' <span class="chip proses">khusus</span>' : ''}</td><td>${esc(s.nis)}</td><td><span class="chip ${s.lengkap ? 'selesai' : 'belum'}">${esc(s.status)}</span></td><td><button class="btn sm" ${s.lengkap ? '' : 'disabled'} onclick="cetak([R.siswa[${i}]])">Cetak</button></td></tr>`).join('')}</table></div>`;
 }
+
 async function cetak(list) { if (!list.length) return toast('Belum ada data yang lengkap', 1); $('#print').innerHTML = list.map(s => `<div class="sheet">${lembar(s, R)}</div>`).join(''); await document.fonts?.ready; fitSheets(); setTimeout(() => window.print(), 150); }
 
 function lembar(s, d) {
