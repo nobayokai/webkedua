@@ -163,7 +163,8 @@ function render() {
         <option value="nama" ${SORT_BY == 'nama' ? 'selected' : ''}>Urutkan: Nama Siswa (A-Z)</option>
         <option value="rank" ${SORT_BY == 'rank' ? 'selected' : ''}>Urutkan: Ranking (1 - terakhir)</option>
       </select>
-      <button class="btn" onclick="downloadLegger()">Download Legger (.xlsx)</button>
+      <button class="btn" onclick="downloadLegger()">Download Excel (.xlsx)</button>
+      <button class="btn alt" onclick="downloadLeggerPDF()">Download PDF (.pdf)</button>
     </div>
     <p class="muted" style="margin:0">Legger Kelas ${esc(KL)} • Semester ${semLabel} • TA ${esc(CFG.tahun_ajaran)} • ${list.length} siswa • ${M.length} mata pelajaran. Berisi seluruh nilai rapor sekolah, jumlah, rata-rata, ranking, dan rekap ketidakhadiran.</p>
   </div>
@@ -237,7 +238,6 @@ function downloadLegger() {
   }
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  // Lebar kolom otomatis agar rapi saat dibuka di Excel
   ws['!cols'] = [
     { wch: 5 },   // No
     { wch: 14 },  // NISN
@@ -258,6 +258,182 @@ function downloadLegger() {
   const taClean = String(LGR.cfg.tahun_ajaran || '').replace(/[\/\s]+/g, '-');
   const fname = `Legger_Kelas_${LGR.kelas}_Sem${LGR.sem}_${taClean}.xlsx`;
   XLSX.writeFile(wb, fname);
-  logit(`Download legger kelas ${LGR.kelas} semester ${LGR.sem}`);
-  toast('File legger berhasil diunduh.');
+  logit(`Download legger Excel kelas ${LGR.kelas} semester ${LGR.sem}`);
+  toast('File legger Excel berhasil diunduh.');
+}
+
+function downloadLeggerPDF() {
+  if (!LGR || !LGR.siswa.length) { toast('Tidak ada data untuk diunduh.', 1); return; }
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    toast('Library PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.', 1);
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  // Kertas F4 Landscape (330 x 215 mm) agar muat seluruh mapel & absensi dengan lega
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [215, 330] });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+
+  const list = getSortedSiswa();
+  const M = LGR.mapel;
+  const semText = LGR.sem == 1 ? '1 (Ganjil)' : '2 (Genap)';
+  const g = LGR.sem == 1 ? 'ganjil' : 'genap';
+
+  // Kop / Judul Dokumen
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text('LEGGER NILAI RAPOR SEKOLAH', pageW / 2, 13, { align: 'center' });
+
+  doc.setFontSize(10.5);
+  doc.text(String(LGR.cfg.sekolah_nama || 'Rapor Digital').toUpperCase(), pageW / 2, 18.5, { align: 'center' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  const sub = `Kelas: ${LGR.kelas}   |   Semester: ${semText}   |   Tahun Pelajaran: ${LGR.cfg.tahun_ajaran || '-'}   |   Wali Kelas: ${LGR.wali || '-'}`;
+  doc.text(sub, pageW / 2, 23.5, { align: 'center' });
+
+  const head = [[
+    'No', 'NISN', 'NIS', 'Nama Siswa',
+    ...M.map(m => m.nama),
+    'Jml', 'Rata2', 'Rank',
+    'S', 'I', 'A', 'Tot'
+  ]];
+
+  const body = list.map((s, i) => [
+    i + 1,
+    s.nisn || '',
+    s.nis || '',
+    s.nama,
+    ...M.map(m => s.nilai[m.id] != null ? String(s.nilai[m.id]) : ''),
+    s.ada ? String(s.jumlah) : '',
+    s.rata != null ? String(s.rata) : '',
+    s.rank != null ? String(s.rank) : '',
+    String(s.sakit),
+    String(s.izin),
+    String(s.alpa),
+    String(s.totalAbsen)
+  ]);
+
+  const statStartIdx = body.length;
+  if (M.length) {
+    body.push(['', '', '', 'KKM', ...M.map(m => m.kkm != null ? String(m.kkm) : ''), '', '', '', '', '', '', '']);
+    body.push(['', '', '', 'Rata-rata Kelas', ...M.map(m => String(LGR.stat.rata[m.id] ?? '')), String(LGR.stat.rataJumlah ?? ''), String(LGR.stat.rataAll ?? ''), '', '', '', '', '']);
+    body.push(['', '', '', 'Nilai Tertinggi', ...M.map(m => String(LGR.stat.max[m.id] ?? '')), String(LGR.stat.maxJumlah ?? ''), String(LGR.stat.maxRata ?? ''), '', '', '', '', '']);
+    body.push(['', '', '', 'Nilai Terendah', ...M.map(m => String(LGR.stat.min[m.id] ?? '')), String(LGR.stat.minJumlah ?? ''), String(LGR.stat.minRata ?? ''), '', '', '', '', '']);
+  }
+
+  const fontSize = M.length > 12 ? 6.2 : M.length > 8 ? 7 : 8;
+  const colIdxJml = 4 + M.length;
+  const colIdxRank = 4 + M.length + 2;
+  const colIdxTot = 4 + M.length + 6;
+
+  doc.autoTable({
+    startY: 27,
+    margin: { left: 10, right: 10, bottom: 14 },
+    head,
+    body,
+    theme: 'grid',
+    styles: {
+      font: 'helvetica',
+      fontSize,
+      cellPadding: M.length > 12 ? 1.2 : 1.6,
+      valign: 'middle',
+      halign: 'center',
+      lineColor: [180, 185, 195],
+      lineWidth: 0.2,
+      textColor: [30, 35, 45]
+    },
+    headStyles: {
+      fillColor: [44, 62, 80],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      halign: 'center'
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252]
+    },
+    columnStyles: {
+      0: { cellWidth: 8 },
+      1: { cellWidth: 20, halign: 'left' },
+      2: { cellWidth: 14, halign: 'left' },
+      3: { cellWidth: M.length > 12 ? 36 : 44, halign: 'left' }
+    },
+    didParseCell: function (data) {
+      if (data.section !== 'body') return;
+      const r = data.row.index;
+      const c = data.column.index;
+
+      // Baris statistik di bagian bawah
+      if (r >= statStartIdx) {
+        data.cell.styles.fillColor = r === statStartIdx ? [236, 240, 245] : [242, 245, 249];
+        data.cell.styles.fontStyle = 'bold';
+        if (c === 3) data.cell.styles.halign = 'right';
+        return;
+      }
+
+      // Highlight nilai di bawah KKM dengan warna merah
+      if (c >= 4 && c < 4 + M.length) {
+        const m = M[c - 4];
+        const val = list[r]?.nilai?.[m.id];
+        if (val != null && m.kkm != null && Number(val) < Number(m.kkm)) {
+          data.cell.styles.textColor = [217, 48, 37];
+          data.cell.styles.fontStyle = 'bold';
+        }
+      }
+
+      // Tebalkan kolom Jumlah, Ranking, dan Total Absen
+      if (c === colIdxJml || c === colIdxRank || c === colIdxTot) {
+        data.cell.styles.fontStyle = 'bold';
+      }
+    }
+  });
+
+  let y = doc.lastAutoTable.finalY + 5;
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(7.5);
+  doc.setTextColor(90, 95, 105);
+  doc.text('Keterangan: S = Sakit, I = Izin, A = Tanpa Keterangan (Alpa), Tot = Total Absen. Nilai berwarna merah menandakan di bawah KKM.', 10, y);
+
+  // Blok Tanda Tangan (pindah halaman baru jika ruang bawah tidak cukup)
+  y += 8;
+  if (y + 30 > pageH - 10) {
+    doc.addPage();
+    y = 20;
+  }
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(30, 35, 45);
+
+  const tempat = LGR.cfg['tempat_' + g] || '..............';
+  const tglText = typeof tgl === 'function' ? tgl(LGR.cfg['tgl_' + g]) : (LGR.cfg['tgl_' + g] || '..............');
+
+  const leftX = 35;
+  const rightX = pageW - 85;
+
+  doc.text('Mengetahui,', leftX, y);
+  doc.text('Kepala Sekolah', leftX, y + 5);
+  doc.text(`${tempat}, ${tglText}`, rightX, y);
+  doc.text('Wali Kelas', rightX, y + 5);
+
+  doc.setFont('helvetica', 'bold');
+  doc.text(`( ${LGR.cfg.kepsek || '..............................'} )`, leftX, y + 25);
+  doc.text(`( ${LGR.wali || '..............................'} )`, rightX, y + 25);
+
+  // Nomor halaman di setiap lembar
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(120, 125, 135);
+    doc.text(`Halaman ${p} dari ${totalPages}`, pageW - 10, pageH - 6, { align: 'right' });
+  }
+
+  const taClean = String(LGR.cfg.tahun_ajaran || '').replace(/[\/\s]+/g, '-');
+  const fname = `Legger_Kelas_${LGR.kelas}_Sem${LGR.sem}_${taClean}.pdf`;
+  doc.save(fname);
+  logit(`Download legger PDF kelas ${LGR.kelas} semester ${LGR.sem}`);
+  toast('File legger PDF berhasil diunduh.');
 }
