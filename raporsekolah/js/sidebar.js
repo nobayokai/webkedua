@@ -9,12 +9,14 @@ const MENU = [
   ['mapel.html', 'Mata Pelajaran', '', 'a'],
   ['kkm-tp.html', 'KKM & Tujuan Pembelajaran', '', 'g'],
   ['nilai.html', 'Input Nilai', '', 'g'],
+  ['legger-mapel.html', 'Legger Nilai Mapel', '', 'g'],
   ['siswa.html', 'Data Siswa', '', 'w'],
   ['absen.html', 'Ketidakhadiran', '', 'w'],
   ['rapor.html', 'Cetak Rapor', '', 'r'],
   ['legger.html', 'Download Legger', '', 'w'],
   ['tahfidz.html', 'Input Tahfidz', '', 't'],
   ['rapor-tahfidz.html', 'Rapor Tahfidz', '', 'u'],
+  ['legger-tahfidz.html', 'Legger Tahfidz', '', 't'],
   ['backup.html', 'Backup & Restore', '', 'a'],
 ];
 // akses: * semua | a admin | g guru | w wali kelas | r admin atau wali kelas | t guru tahfidz | u admin atau guru tahfidz
