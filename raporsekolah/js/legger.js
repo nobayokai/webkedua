@@ -17,6 +17,36 @@ let LGR = null, KL = '', SM = 1, SORT_BY = 'nama';
   } catch (e) { fail(e); }
 })();
 
+// Ambil warna tema pink dari CSS variabel --pink (mengikuti tema rapor sekolah)
+function getPinkTheme() {
+  let rgb = [219, 39, 119]; // fallback #db2777
+  try {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--pink').trim();
+    if (raw) {
+      if (raw.startsWith('#')) {
+        let h = raw.slice(1);
+        if (h.length === 3) h = h.split('').map(c => c + c).join('');
+        if (h.length === 6) {
+          const n = parseInt(h, 16);
+          rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        }
+      } else {
+        const m = raw.match(/rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+        if (m) rgb = [+m[1], +m[2], +m[3]];
+      }
+    }
+  } catch (e) {}
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
+  return {
+    primary: rgb,
+    dark: mix(rgb, [45, 10, 28], 0.35),
+    softBg: mix(rgb, [255, 255, 255], 0.93),
+    statBg: mix(rgb, [255, 255, 255], 0.84),
+    statBg2: mix(rgb, [255, 255, 255], 0.90),
+    border: mix(rgb, [255, 255, 255], 0.68)
+  };
+}
+
 async function loadLegger(kelas, sem) {
   const ta = CFG.tahun_ajaran;
   const M = chk(await sb.from('mapel').select('id,nama,kkm').eq('kelas', kelas).order('urutan').order('id'));
@@ -52,8 +82,7 @@ async function loadLegger(kelas, sem) {
       rank: null,
       sakit,
       izin,
-      alpa,
-      totalAbsen: sakit + izin + alpa
+      alpa
     };
   });
 
@@ -111,8 +140,8 @@ function render() {
   const thMapel = M.map(m => `<th style="text-align:center;min-width:70px" title="${esc(m.nama)}">${esc(m.nama)}<br><small class="muted">KKM ${m.kkm}</small></th>`).join('');
   const bodyRows = list.map((s, i) => `<tr>
     <td style="text-align:center">${i + 1}</td>
-    <td>${esc(s.nisn || '')}</td>
-    <td>${esc(s.nis || '')}</td>
+    <td style="white-space:nowrap">${esc(s.nisn || '')}</td>
+    <td style="white-space:nowrap">${esc(s.nis || '')}</td>
     <td style="white-space:nowrap"><b>${esc(s.nama)}</b></td>
     ${M.map(m => {
       const v = s.nilai[m.id];
@@ -125,30 +154,29 @@ function render() {
     <td style="text-align:center">${s.sakit}</td>
     <td style="text-align:center">${s.izin}</td>
     <td style="text-align:center">${s.alpa}</td>
-    <td style="text-align:center"><b>${s.totalAbsen}</b></td>
   </tr>`).join('');
 
   const footRows = M.length ? `
-    <tr style="background:rgba(0,0,0,.03);font-weight:600">
+    <tr style="background:rgba(219,39,119,.09);font-weight:600">
       <td colspan="4" style="text-align:right">Rata-rata Kelas</td>
       ${M.map(m => `<td style="text-align:center">${LGR.stat.rata[m.id]}</td>`).join('')}
       <td style="text-align:center">${LGR.stat.rataJumlah}</td>
       <td style="text-align:center">${LGR.stat.rataAll}</td>
-      <td colspan="5"></td>
+      <td colspan="4"></td>
     </tr>
-    <tr style="background:rgba(0,0,0,.02)">
+    <tr style="background:rgba(219,39,119,.04)">
       <td colspan="4" style="text-align:right">Nilai Tertinggi</td>
       ${M.map(m => `<td style="text-align:center">${LGR.stat.max[m.id]}</td>`).join('')}
       <td style="text-align:center">${LGR.stat.maxJumlah}</td>
       <td style="text-align:center">${LGR.stat.maxRata}</td>
-      <td colspan="5"></td>
+      <td colspan="4"></td>
     </tr>
-    <tr style="background:rgba(0,0,0,.02)">
+    <tr style="background:rgba(219,39,119,.04)">
       <td colspan="4" style="text-align:right">Nilai Terendah</td>
       ${M.map(m => `<td style="text-align:center">${LGR.stat.min[m.id]}</td>`).join('')}
       <td style="text-align:center">${LGR.stat.minJumlah}</td>
       <td style="text-align:center">${LGR.stat.minRata}</td>
-      <td colspan="5"></td>
+      <td colspan="4"></td>
     </tr>` : '';
 
   $('#content').innerHTML = `
@@ -183,7 +211,6 @@ function render() {
           <th style="text-align:center">Sakit</th>
           <th style="text-align:center">Izin</th>
           <th style="text-align:center">Alpa</th>
-          <th style="text-align:center">Total Absen</th>
         </tr>
       </thead>
       <tbody>${bodyRows}${footRows}</tbody>
@@ -201,7 +228,7 @@ function downloadLegger() {
     'No', 'NISN', 'NIS', 'Nama Siswa',
     ...M.map(m => m.nama),
     'Jumlah Nilai', 'Rata-rata', 'Ranking',
-    'Sakit', 'Izin', 'Alpa', 'Total Absen'
+    'Sakit', 'Izin', 'Alpa'
   ];
 
   const aoa = [
@@ -224,24 +251,23 @@ function downloadLegger() {
       s.rank != null ? s.rank : '',
       s.sakit,
       s.izin,
-      s.alpa,
-      s.totalAbsen
+      s.alpa
     ]);
   });
 
   if (M.length) {
     aoa.push([]);
-    aoa.push(['', '', '', 'KKM', ...M.map(m => m.kkm != null ? Number(m.kkm) : ''), '', '', '', '', '', '', '']);
-    aoa.push(['', '', '', 'Rata-rata Kelas', ...M.map(m => LGR.stat.rata[m.id]), LGR.stat.rataJumlah, LGR.stat.rataAll, '', '', '', '', '']);
-    aoa.push(['', '', '', 'Nilai Tertinggi', ...M.map(m => LGR.stat.max[m.id]), LGR.stat.maxJumlah, LGR.stat.maxRata, '', '', '', '', '']);
-    aoa.push(['', '', '', 'Nilai Terendah', ...M.map(m => LGR.stat.min[m.id]), LGR.stat.minJumlah, LGR.stat.minRata, '', '', '', '', '']);
+    aoa.push(['', '', '', 'KKM', ...M.map(m => m.kkm != null ? Number(m.kkm) : ''), '', '', '', '', '', '']);
+    aoa.push(['', '', '', 'Rata-rata Kelas', ...M.map(m => LGR.stat.rata[m.id]), LGR.stat.rataJumlah, LGR.stat.rataAll, '', '', '', '']);
+    aoa.push(['', '', '', 'Nilai Tertinggi', ...M.map(m => LGR.stat.max[m.id]), LGR.stat.maxJumlah, LGR.stat.maxRata, '', '', '', '']);
+    aoa.push(['', '', '', 'Nilai Terendah', ...M.map(m => LGR.stat.min[m.id]), LGR.stat.minJumlah, LGR.stat.minRata, '', '', '', '']);
   }
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = [
     { wch: 5 },   // No
     { wch: 14 },  // NISN
-    { wch: 10 },  // NIS
+    { wch: 13 },  // NIS
     { wch: 28 },  // Nama Siswa
     ...M.map(m => ({ wch: Math.max(10, Math.min(22, m.nama.length + 2)) })),
     { wch: 12 },  // Jumlah
@@ -249,8 +275,7 @@ function downloadLegger() {
     { wch: 9 },   // Ranking
     { wch: 7 },   // Sakit
     { wch: 7 },   // Izin
-    { wch: 7 },   // Alpa
-    { wch: 11 }   // Total Absen
+    { wch: 7 }    // Alpa
   ];
 
   const wb = XLSX.utils.book_new();
@@ -270,6 +295,7 @@ function downloadLeggerPDF() {
   }
 
   const { jsPDF } = window.jspdf;
+  const pink = getPinkTheme();
   // Kertas F4 Landscape (330 x 215 mm) agar muat seluruh mapel & absensi dengan lega
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [215, 330] });
   const pageW = doc.internal.pageSize.getWidth();
@@ -280,24 +306,32 @@ function downloadLeggerPDF() {
   const semText = LGR.sem == 1 ? '1 (Ganjil)' : '2 (Genap)';
   const g = LGR.sem == 1 ? 'ganjil' : 'genap';
 
-  // Kop / Judul Dokumen
+  // Banner Kop Pink bergaya Rapor Sekolah
+  doc.setFillColor(...pink.primary);
+  doc.roundedRect(10, 8, pageW - 20, 9.5, 2, 2, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.text('LEGGER NILAI RAPOR SEKOLAH', pageW / 2, 13, { align: 'center' });
-
   doc.setFontSize(10.5);
-  doc.text(String(LGR.cfg.sekolah_nama || 'Rapor Digital').toUpperCase(), pageW / 2, 18.5, { align: 'center' });
+  doc.setTextColor(255, 255, 255);
+  doc.text('LEGGER NILAI RAPOR SEKOLAH', 14, 14);
+  doc.text(`SEMESTER ${LGR.sem} (${LGR.sem == 1 ? 'GANJIL' : 'GENAP'})  •  ${LGR.cfg.tahun_ajaran || '-'}`, pageW - 14, 14, { align: 'right' });
+
+  // Nama Sekolah & Identitas Kelas
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(...pink.dark);
+  doc.text(String(LGR.cfg.sekolah_nama || 'Rapor Digital').toUpperCase(), pageW / 2, 22.5, { align: 'center' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
+  doc.setTextColor(70, 55, 65);
   const sub = `Kelas: ${LGR.kelas}   |   Semester: ${semText}   |   Tahun Pelajaran: ${LGR.cfg.tahun_ajaran || '-'}   |   Wali Kelas: ${LGR.wali || '-'}`;
-  doc.text(sub, pageW / 2, 23.5, { align: 'center' });
+  doc.text(sub, pageW / 2, 27, { align: 'center' });
 
   const head = [[
     'No', 'NISN', 'NIS', 'Nama Siswa',
     ...M.map(m => m.nama),
     'Jml', 'Rata2', 'Rank',
-    'S', 'I', 'A', 'Tot'
+    'S', 'I', 'A'
   ]];
 
   const body = list.map((s, i) => [
@@ -311,25 +345,50 @@ function downloadLeggerPDF() {
     s.rank != null ? String(s.rank) : '',
     String(s.sakit),
     String(s.izin),
-    String(s.alpa),
-    String(s.totalAbsen)
+    String(s.alpa)
   ]);
 
   const statStartIdx = body.length;
   if (M.length) {
-    body.push(['', '', '', 'KKM', ...M.map(m => m.kkm != null ? String(m.kkm) : ''), '', '', '', '', '', '', '']);
-    body.push(['', '', '', 'Rata-rata Kelas', ...M.map(m => String(LGR.stat.rata[m.id] ?? '')), String(LGR.stat.rataJumlah ?? ''), String(LGR.stat.rataAll ?? ''), '', '', '', '', '']);
-    body.push(['', '', '', 'Nilai Tertinggi', ...M.map(m => String(LGR.stat.max[m.id] ?? '')), String(LGR.stat.maxJumlah ?? ''), String(LGR.stat.maxRata ?? ''), '', '', '', '', '']);
-    body.push(['', '', '', 'Nilai Terendah', ...M.map(m => String(LGR.stat.min[m.id] ?? '')), String(LGR.stat.minJumlah ?? ''), String(LGR.stat.minRata ?? ''), '', '', '', '', '']);
+    body.push(['', '', '', 'KKM', ...M.map(m => m.kkm != null ? String(m.kkm) : ''), '', '', '', '', '', '']);
+    body.push(['', '', '', 'Rata-rata Kelas', ...M.map(m => String(LGR.stat.rata[m.id] ?? '')), String(LGR.stat.rataJumlah ?? ''), String(LGR.stat.rataAll ?? ''), '', '', '', '']);
+    body.push(['', '', '', 'Nilai Tertinggi', ...M.map(m => String(LGR.stat.max[m.id] ?? '')), String(LGR.stat.maxJumlah ?? ''), String(LGR.stat.maxRata ?? ''), '', '', '', '']);
+    body.push(['', '', '', 'Nilai Terendah', ...M.map(m => String(LGR.stat.min[m.id] ?? '')), String(LGR.stat.minJumlah ?? ''), String(LGR.stat.minRata ?? ''), '', '', '', '']);
   }
 
   const fontSize = M.length > 12 ? 6.2 : M.length > 8 ? 7 : 8;
+  const pad = M.length > 12 ? 1.2 : 1.5;
+
+  // Hitung lebar akurat NISN & NIS agar PASTI muat 1 baris tanpa terpotong
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontSize);
+  const maxNisnW = Math.max(doc.getTextWidth('NISN'), ...list.map(s => doc.getTextWidth(String(s.nisn || ''))));
+  const maxNisW = Math.max(doc.getTextWidth('NIS'), ...list.map(s => doc.getTextWidth(String(s.nis || ''))));
+  const nisnColW = Math.max(18, Math.ceil(maxNisnW + pad * 2 + 2.5));
+  const nisColW = Math.max(17, Math.ceil(maxNisW + pad * 2 + 2.5));
+
   const colIdxJml = 4 + M.length;
+  const colIdxRata = 4 + M.length + 1;
   const colIdxRank = 4 + M.length + 2;
-  const colIdxTot = 4 + M.length + 6;
+  const colIdxS = 4 + M.length + 3;
+  const colIdxI = 4 + M.length + 4;
+  const colIdxA = 4 + M.length + 5;
+
+  const columnStyles = {
+    0: { cellWidth: 7.5 },
+    1: { cellWidth: nisnColW, halign: 'center' },
+    2: { cellWidth: nisColW, halign: 'center' },
+    3: { cellWidth: M.length > 12 ? 36 : 42, halign: 'left' },
+    [colIdxJml]: { cellWidth: 10 },
+    [colIdxRata]: { cellWidth: 11 },
+    [colIdxRank]: { cellWidth: 9 },
+    [colIdxS]: { cellWidth: 7.5 },
+    [colIdxI]: { cellWidth: 7.5 },
+    [colIdxA]: { cellWidth: 7.5 }
+  };
 
   doc.autoTable({
-    startY: 27,
+    startY: 30,
     margin: { left: 10, right: 10, bottom: 14 },
     head,
     body,
@@ -337,37 +396,33 @@ function downloadLeggerPDF() {
     styles: {
       font: 'helvetica',
       fontSize,
-      cellPadding: M.length > 12 ? 1.2 : 1.6,
+      cellPadding: pad,
       valign: 'middle',
       halign: 'center',
-      lineColor: [180, 185, 195],
+      lineColor: pink.border,
       lineWidth: 0.2,
-      textColor: [30, 35, 45]
+      textColor: [40, 32, 38]
     },
     headStyles: {
-      fillColor: [44, 62, 80],
+      fillColor: pink.primary,
       textColor: [255, 255, 255],
       fontStyle: 'bold',
       halign: 'center'
     },
     alternateRowStyles: {
-      fillColor: [248, 250, 252]
+      fillColor: pink.softBg
     },
-    columnStyles: {
-      0: { cellWidth: 8 },
-      1: { cellWidth: 20, halign: 'left' },
-      2: { cellWidth: 14, halign: 'left' },
-      3: { cellWidth: M.length > 12 ? 36 : 44, halign: 'left' }
-    },
+    columnStyles,
     didParseCell: function (data) {
       if (data.section !== 'body') return;
       const r = data.row.index;
       const c = data.column.index;
 
-      // Baris statistik di bagian bawah
+      // Baris statistik di bagian bawah dengan nuansa pink lembut
       if (r >= statStartIdx) {
-        data.cell.styles.fillColor = r === statStartIdx ? [236, 240, 245] : [242, 245, 249];
+        data.cell.styles.fillColor = r === statStartIdx ? pink.statBg : pink.statBg2;
         data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.textColor = pink.dark;
         if (c === 3) data.cell.styles.halign = 'right';
         return;
       }
@@ -382,9 +437,10 @@ function downloadLeggerPDF() {
         }
       }
 
-      // Tebalkan kolom Jumlah, Ranking, dan Total Absen
-      if (c === colIdxJml || c === colIdxRank || c === colIdxTot) {
+      // Tebalkan kolom Jumlah & Ranking
+      if (c === colIdxJml || c === colIdxRank) {
         data.cell.styles.fontStyle = 'bold';
+        if (c === colIdxRank) data.cell.styles.textColor = pink.dark;
       }
     }
   });
@@ -392,8 +448,8 @@ function downloadLeggerPDF() {
   let y = doc.lastAutoTable.finalY + 5;
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(7.5);
-  doc.setTextColor(90, 95, 105);
-  doc.text('Keterangan: S = Sakit, I = Izin, A = Tanpa Keterangan (Alpa), Tot = Total Absen. Nilai berwarna merah menandakan di bawah KKM.', 10, y);
+  doc.setTextColor(115, 85, 100);
+  doc.text('Keterangan: S = Sakit, I = Izin, A = Tanpa Keterangan (Alpa). Nilai berwarna merah menandakan di bawah KKM.', 10, y);
 
   // Blok Tanda Tangan (pindah halaman baru jika ruang bawah tidak cukup)
   y += 8;
@@ -404,7 +460,7 @@ function downloadLeggerPDF() {
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.setTextColor(30, 35, 45);
+  doc.setTextColor(40, 32, 38);
 
   const tempat = LGR.cfg['tempat_' + g] || '..............';
   const tglText = typeof tgl === 'function' ? tgl(LGR.cfg['tgl_' + g]) : (LGR.cfg['tgl_' + g] || '..............');
@@ -418,6 +474,7 @@ function downloadLeggerPDF() {
   doc.text('Wali Kelas', rightX, y + 5);
 
   doc.setFont('helvetica', 'bold');
+  doc.setTextColor(...pink.dark);
   doc.text(`( ${LGR.cfg.kepsek || '..............................'} )`, leftX, y + 25);
   doc.text(`( ${LGR.wali || '..............................'} )`, rightX, y + 25);
 
@@ -427,7 +484,7 @@ function downloadLeggerPDF() {
     doc.setPage(p);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
-    doc.setTextColor(120, 125, 135);
+    doc.setTextColor(140, 105, 120);
     doc.text(`Halaman ${p} dari ${totalPages}`, pageW - 10, pageH - 6, { align: 'right' });
   }
 
