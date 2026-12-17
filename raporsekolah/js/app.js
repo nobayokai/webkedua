@@ -1,9 +1,107 @@
 // ============ MODUL BERSAMA (dipakai semua halaman) ============
+let _refreshPromise = null;
+
+async function refreshTokenSafe() {
+  if (_refreshPromise) return _refreshPromise;
+  _refreshPromise = (async () => {
+    try {
+      const { data, error } = await sb.auth.refreshSession();
+      if (error || !data?.session?.access_token) return null;
+      return data.session.access_token;
+    } catch (e) {
+      return null;
+    } finally {
+      _refreshPromise = null;
+    }
+  })();
+  return _refreshPromise;
+}
+
+async function fetchWithAutoRefresh(url, opts = {}) {
+  const urlStr = typeof url === 'string' ? url : (url?.url || '');
+  const isAuthReq = /\/auth\/v1\//i.test(urlStr);
+  const reqOpts = { ...opts, cache: 'no-store' };
+
+  let res = await fetch(url, reqOpts);
+
+  // Jika token kedaluwarsa (401 JWT expired) pada request data, perbarui sesi otomatis lalu ulangi request
+  if (!isAuthReq && res.status === 401) {
+    let isJwtErr = false;
+    try {
+      const txt = await res.clone().text();
+      isJwtErr = /jwt|expired|pgrst301|unauthorized|invalid/i.test(txt);
+    } catch (e) {
+      isJwtErr = true;
+    }
+    if (isJwtErr) {
+      const hdrs = new Headers(reqOpts.headers || (url instanceof Request ? url.headers : undefined));
+      const auth = hdrs.get('authorization') || '';
+      if (auth.startsWith('Bearer ') && auth !== 'Bearer ' + SUPABASE_ANON_KEY) {
+        const newToken = await refreshTokenSafe();
+        if (newToken) {
+          hdrs.set('Authorization', 'Bearer ' + newToken);
+          res = await fetch(url, { ...reqOpts, headers: hdrs });
+        }
+      }
+    }
+  }
+  return res;
+}
+
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: false
+  },
   global: {
-    fetch: (url, opts = {}) => fetch(url, { ...opts, cache: 'no-store' })
+    fetch: fetchWithAutoRefresh
   }
 });
+
+// Jaga sesi tetap segar sebelum kedaluwarsa (saat kembali ke tab, online lagi, atau tiap 10 menit)
+async function ensureFreshSession(force = false) {
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return null;
+    const now = Math.floor(Date.now() / 1000);
+    const exp = session.expires_at || 0;
+    if (force || (exp && exp - now < 600)) {
+      const token = await refreshTokenSafe();
+      if (token) {
+        const { data } = await sb.auth.getSession();
+        return data?.session || session;
+      }
+      return null;
+    }
+    return session;
+  } catch (e) {
+    return null;
+  }
+}
+
+let _lastKeepAlive = 0;
+function keepSessionAlive() {
+  const now = Date.now();
+  if (now - _lastKeepAlive < 30000) return;
+  _lastKeepAlive = now;
+  ensureFreshSession(false);
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') keepSessionAlive();
+  });
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', keepSessionAlive);
+  window.addEventListener('online', keepSessionAlive);
+  setInterval(() => {
+    if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+      ensureFreshSession(false);
+    }
+  }, 10 * 60 * 1000);
+}
+
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -13,11 +111,21 @@ let ME, CFG;
 
 function toast(m, err) {
   const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = m;
-  document.body.appendChild(t); setTimeout(() => t.remove(), 3500);
+  document.body.appendChild(t); setTimeout(() => t.remove(), err ? 6000 : 3500);
 }
 // Cek hasil query Supabase. Error dicatat di console (F12) dan ditampilkan.
 function chk(r) {
-  if (r.error) { console.error('[Supabase]', r.error); toast(r.error.message, 1); r.error.shown = 1; throw r.error; }
+  if (r.error) {
+    console.error('[Supabase]', r.error);
+    const msg = String(r.error.message || '');
+    if (/jwt\s*expired|invalid\s*jwt|pgrst301/i.test(msg)) {
+      toast('Sesi login telah habis. Buka halaman login di tab baru lalu masuk ulang, kemudian klik Simpan lagi agar ketikan tidak hilang.', 1);
+    } else {
+      toast(msg || 'Terjadi kesalahan', 1);
+    }
+    r.error.shown = 1;
+    throw r.error;
+  }
   return r.data;
 }
 // Ambil semua baris (Supabase membatasi 1000 baris per request)
@@ -71,8 +179,10 @@ async function logout() { sessionStorage.removeItem('rapor_ui'); sessionStorage.
 // Dipanggil di awal setiap halaman. Mengembalikan profil, atau null jika dialihkan.
 async function init(opt = {}) {
   try {
-    const { data: { session } } = await sb.auth.getSession();
+    let { data: { session } } = await sb.auth.getSession();
     if (!session) { sessionStorage.removeItem('rapor_ui'); location.replace('index.html'); return null; }
+    const fresh = await ensureFreshSession(false);
+    if (fresh) session = fresh;
     ME = chk(await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle());
     if (!ME) { toast('Profil akun belum dibuat. Jalankan sql/02_admin.sql atau hubungi admin.', 1); await sb.auth.signOut(); setTimeout(() => location.replace('index.html'), 2500); return null; }
     CFG = Object.fromEntries(chk(await sb.from('setting').select('*').neq('k', 'logo')).map(x => [x.k, x.v]));
