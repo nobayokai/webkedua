@@ -12,6 +12,7 @@ const MENU = [
   ['siswa.html', 'Data Siswa', '', 'w'],
   ['absen.html', 'Ketidakhadiran', '', 'w'],
   ['rapor.html', 'Cetak Rapor', '', 'r'],
+  ['legger.html', 'Download Legger', '', 'w'],
   ['tahfidz.html', 'Input Tahfidz', '', 't'],
   ['rapor-tahfidz.html', 'Rapor Tahfidz', '', 'u'],
   ['backup.html', 'Backup & Restore', '', 'a'],
