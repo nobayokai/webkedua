@@ -203,7 +203,7 @@ function renderMapel() {
   if (isMulti) {
     infoHTML = `<b>Gabungan ${mapels.length} Mapel (${esc(mapels.map(x => x.nama).join(', '))})</b> • Kelas ${esc(kelas)} • Semester ${semLabel} • TA ${esc(cfg.tahun_ajaran)} • ${siswa.length} siswa • Guru: ${esc(guru || '-')}`;
     if (siswa.length) {
-      const thMapel = mapels.map(m => `<th style="text-align:center;min-width:75px" title="${esc(m.nama)}">${esc(m.nama)}<br><small class="muted">KKM ${m.kkm}</small></th>`).join('');
+      const thMapel = mapels.map(m => `<th style="text-align:center;width:115px;min-width:105px;max-width:125px;white-space:normal" title="${esc(m.nama)}">${esc(m.nama)}<br><small class="muted">KKM ${m.kkm}</small></th>`).join('');
       const bodyRows = siswa.map((s, i) => `<tr>
         <td style="text-align:center">${i + 1}</td>
         <td style="white-space:nowrap">${esc(s.nisn || '')}</td>
@@ -383,7 +383,7 @@ function downloadMapelXLSX() {
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols'] = [
       { wch: 5 }, { wch: 14 }, { wch: 13 }, { wch: 28 },
-      ...mapels.map(m => ({ wch: Math.max(11, Math.min(22, m.nama.length + 3)) })),
+      ...mapels.map(() => ({ wch: 16 })),
       { wch: 11 }, { wch: 11 }
     ];
     const wb = XLSX.utils.book_new();
@@ -519,21 +519,36 @@ function generateMapelPDF(opt) {
       d.text(`Kelas: ${kelas}   |   Mata Pelajaran: ${mapelNames}`, pageW / 2, sub1Y, { align: 'center' });
       d.text(`Semester: ${semText}   |   Tahun Pelajaran: ${cfg.tahun_ajaran || '-'}   |   Guru Mapel: ${guru || '-'}`, pageW / 2, sub2Y, { align: 'center' });
 
-      d.setFont('helvetica', 'normal');
+      d.setFont('helvetica', 'bold');
       d.setFontSize(fs);
+      const noColW = Math.max(7, Math.ceil(d.getTextWidth('No') + pad * 2 + 2.5));
+      const jmlColW = Math.max(15, Math.ceil(d.getTextWidth('Jumlah') + pad * 2 + 3));
+      const rataColW = Math.max(15, Math.ceil(d.getTextWidth('Rata2') + pad * 2 + 3));
+      d.setFont('helvetica', 'normal');
       const maxNisnW = Math.max(d.getTextWidth('NISN'), ...siswa.map(s => d.getTextWidth(String(s.nisn || ''))));
       const maxNisW = Math.max(d.getTextWidth('NIS'), ...siswa.map(s => d.getTextWidth(String(s.nis || ''))));
+      const maxNamaW = Math.max(d.getTextWidth('Nama Siswa'), ...siswa.map(s => d.getTextWidth(String(s.nama || ''))));
       const nisnColW = Math.max(14, Math.ceil(maxNisnW + pad * 2 + 2.8));
       const nisColW = Math.max(13, Math.ceil(maxNisW + pad * 2 + 2.8));
 
+      const availW = pageW - mg * 2;
+      const fixedW = noColW + nisnColW + nisColW + jmlColW + rataColW;
+      const maxNamaCap = isLandscape ? Math.max(38, availW * 0.24) : Math.max(44, availW * 0.34);
+      const minNamaCap = isLandscape ? 30 : 38;
+      const namaColW = Math.min(maxNamaCap, Math.max(minNamaCap, Math.ceil(maxNamaW + pad * 2 + 3)));
+      const mapelColW = Math.max(11, +((availW - fixedW - namaColW) / mapels.length).toFixed(2));
+
       const columnStyles = {
-        0: { cellWidth: 8 },
+        0: { cellWidth: noColW },
         1: { cellWidth: nisnColW, halign: 'center' },
         2: { cellWidth: nisColW, halign: 'center' },
-        3: { cellWidth: isLandscape ? Math.max(34, 46 * (pageW / 330)) : Math.max(38, 48 * (pageW / 215)), halign: 'left' },
-        [colIdxJml]: { cellWidth: 13 },
-        [colIdxRata]: { cellWidth: 14 }
+        3: { cellWidth: namaColW, halign: 'left' },
+        [colIdxJml]: { cellWidth: jmlColW },
+        [colIdxRata]: { cellWidth: rataColW }
       };
+      mapels.forEach((_, idx) => {
+        columnStyles[4 + idx] = { cellWidth: mapelColW, halign: 'center' };
+      });
 
       d.autoTable({
         startY: sub2Y + 3 * hdrScale,
