@@ -26,9 +26,10 @@ const bolehU = (u, a) => a == '*' || (a == 'a' && u.role == 'admin') || (a == 'g
 const boleh = a => bolehU(ME, a);
 const FILE = location.pathname.split('/').pop() || 'index.html';
 let UI = {}; try { UI = JSON.parse(sessionStorage.getItem('rapor_ui')) || {}; } catch (e) {}
+if (UI.v !== 2) UI = {};
 
 function simpanUI() {
-  UI = { role: ME.role, wali: ME.wali, tahfidz: ME.tahfidz, nama: ME.nama, jabatan: ME.jabatan, sn: CFG.sekolah_nama, ta: $('#ta').textContent };
+  UI = { v: 2, role: ME.role, wali: ME.wali, tahfidz: ME.tahfidz, nama: ME.nama, jabatan: ME.jabatan, sn: CFG.sekolah_nama, ta: $('#ta').textContent };
   sessionStorage.setItem('rapor_ui', JSON.stringify(UI));
 }
 function menuHTML(u) {

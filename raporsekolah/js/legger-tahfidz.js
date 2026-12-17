@@ -1,4 +1,4 @@
-// Download Legger Nilai Tahfidz (Guru Tahfidz) — Excel (2 sheet) & PDF + Tanda Tangan
+// Download Legger Nilai Tahfidz (Guru Tahfidz) — Excel (2 sheet) & PDF + Popup A4/F4 & 1 Halaman
 let KLS = [], KL = '', SM = 1, MODE = 'rekap', LT = null;
 const TK = ['tajwid', 'tartil', 'fashahah', 'adab'];
 
@@ -17,36 +17,6 @@ const TK = ['tajwid', 'tartil', 'fashahah', 'adab'];
     showTahfidz();
   } catch (e) { fail(e); }
 })();
-
-// Ambil warna tema pink dari CSS variabel --pink (mengikuti tema rapor sekolah)
-function getPinkTheme() {
-  let rgb = [219, 39, 119]; // fallback #db2777
-  try {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue('--pink').trim();
-    if (raw) {
-      if (raw.startsWith('#')) {
-        let h = raw.slice(1);
-        if (h.length === 3) h = h.split('').map(c => c + c).join('');
-        if (h.length === 6) {
-          const n = parseInt(h, 16);
-          rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-        }
-      } else {
-        const m = raw.match(/rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-        if (m) rgb = [+m[1], +m[2], +m[3]];
-      }
-    }
-  } catch (e) {}
-  const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
-  return {
-    primary: rgb,
-    dark: mix(rgb, [45, 10, 28], 0.35),
-    softBg: mix(rgb, [255, 255, 255], 0.93),
-    statBg: mix(rgb, [255, 255, 255], 0.84),
-    statBg2: mix(rgb, [255, 255, 255], 0.90),
-    border: mix(rgb, [255, 255, 255], 0.68)
-  };
-}
 
 const normKelasTh = s => String(s || '').trim().toLowerCase();
 const surahLatin = n => LATIN[n - 1] || ('Surah ' + n);
@@ -86,7 +56,6 @@ async function loadLeggerTahfidz(kelas, sem) {
       .forEach(r => { TS[r.siswa_id] = r; });
   }
 
-  // Daftar guru tahfidz untuk tanda tangan (prioritaskan guru yang login)
   const allProf = chk(await sb.from('profiles').select('id,nama,jabatan,kelas'));
   const semuaGuruTh = allProf.filter(p => /tahfidz/i.test(p.jabatan || ''));
   const guruKelas = semuaGuruTh.filter(p => (p.kelas || '').split(',').map(normKelasTh).includes(normKelasTh(kelas)));
@@ -96,7 +65,6 @@ async function loadLeggerTahfidz(kelas, sem) {
   daftarGuru = [...new Set(daftarGuru)];
   const defaultGuru = (isGuruTh && ME.nama) ? ME.nama.trim() : (daftarGuru[0] || ME.nama || '');
 
-  // Gabungan posisi surah standar (Al-Fatihah..An-Naba') + target kelas + target khusus
   const posSet = new Set(BASE_POS);
   if (TG) for (let p = TG.dari; p <= TG.sampai; p++) posSet.add(p);
   Object.values(TSK).forEach(t => { if (t) for (let p = t.dari; p <= t.sampai; p++) posSet.add(p); });
@@ -324,7 +292,6 @@ function downloadTahfidzXLSX() {
   const { kelas, sem, guru, posList, targetKelasTeks, siswa, stat, cfg } = LT;
   const semText = sem == 1 ? '1 (Ganjil)' : '2 (Genap)';
 
-  // Sheet 1: Rekap Nilai Hafalan & Bacaan
   const aoa1 = [
     ['LEGGER REKAP NILAI TAHFIDZ'],
     [`Sekolah: ${cfg.sekolah_nama || '-'} | Kelas: ${kelas} | Semester: ${semText} | Tahun Pelajaran: ${cfg.tahun_ajaran || '-'}`],
@@ -354,7 +321,6 @@ function downloadTahfidzXLSX() {
     { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 8 }, { wch: 14 }, { wch: 14 }
   ];
 
-  // Sheet 2: Detail Hafalan per Surah + Bacaan
   const surahNums = posList.map(p => URUTAN[p - 1]);
   const aoa2 = [
     ['LEGGER DETAIL NILAI HAFALAN PER SURAH & BACAAN'],
@@ -394,24 +360,29 @@ function downloadTahfidzXLSX() {
   toast('File legger tahfidz Excel berhasil diunduh.');
 }
 
-function drawPdfHeader(doc, pageW, pink, title, sub1, sub2, sem, tahun) {
+function drawPdfHeader(doc, pageW, pink, title, sub1, sub2, sem, tahun, mg = 10, hdrScale = 1) {
+  const topY = Math.max(5, 8 * hdrScale);
+  const barH = 9.5 * hdrScale;
   doc.setFillColor(...pink.primary);
-  doc.roundedRect(10, 8, pageW - 20, 9.5, 2, 2, 'F');
+  doc.roundedRect(mg, topY, pageW - mg * 2, barH, 2, 2, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
+  doc.setFontSize(10.5 * hdrScale);
   doc.setTextColor(255, 255, 255);
-  doc.text(title, 14, 14);
-  doc.text(`SEMESTER ${sem} (${sem == 1 ? 'GANJIL' : 'GENAP'})  •  ${tahun || '-'}`, pageW - 14, 14, { align: 'right' });
+  doc.text(title, mg + 4, topY + barH * 0.65);
+  doc.text(`SEMESTER ${sem} (${sem == 1 ? 'GANJIL' : 'GENAP'})  •  ${tahun || '-'}`, pageW - mg - 4, topY + barH * 0.65, { align: 'right' });
 
+  const schoolY = topY + barH + 4.8 * hdrScale;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
+  doc.setFontSize(10.5 * hdrScale);
   doc.setTextColor(...pink.dark);
-  doc.text(sub1, pageW / 2, 22.5, { align: 'center' });
+  doc.text(sub1, pageW / 2, schoolY, { align: 'center' });
 
+  const subY = schoolY + 4.3 * hdrScale;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
+  doc.setFontSize(8.5 * hdrScale);
   doc.setTextColor(70, 55, 65);
-  doc.text(sub2, pageW / 2, 27, { align: 'center' });
+  doc.text(sub2, pageW / 2, subY, { align: 'center' });
+  return subY + 2.8 * hdrScale;
 }
 
 function downloadTahfidzPDF() {
@@ -420,31 +391,35 @@ function downloadTahfidzPDF() {
     toast('Library PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.', 1);
     return;
   }
+  openPdfModal(opt => generateTahfidzPDF(opt), {
+    subtitle: `Legger Tahfidz Kelas ${LT.kelas} (${MODE === 'rekap' ? 'Rekap Nilai' : 'Detail per Surah'}) • Semester ${LT.sem == 1 ? '1 (Ganjil)' : '2 (Genap)'}`
+  });
+}
 
+function generateTahfidzPDF(opt) {
   const { jsPDF } = window.jspdf;
   const pink = getPinkTheme();
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [215, 330] });
-  const pageW = doc.internal.pageSize.getWidth();
-  const pageH = doc.internal.pageSize.getHeight();
   const { kelas, sem, guru, posList, targetKelasTeks, siswa, stat, cfg } = LT;
   const semText = sem == 1 ? '1 (Ganjil)' : '2 (Genap)';
   const g = sem == 1 ? 'ganjil' : 'genap';
+  const tempat = cfg['tempat_' + g] || '..............';
+  const tglText = typeof tgl === 'function' ? tgl(cfg['tgl_' + g]) : (cfg['tgl_' + g] || '..............');
   const schoolUp = String(cfg.sekolah_nama || 'Rapor Digital').toUpperCase();
   const sub = `Kelas: ${kelas}   |   Semester: ${semText}   |   Target Kelas: ${targetKelasTeks}   |   Guru Tahfidz: ${guru || '-'}`;
 
-  const nisWidths = (fontSize, pad) => {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(fontSize);
-    const wNisn = Math.max(doc.getTextWidth('NISN'), ...siswa.map(s => doc.getTextWidth(String(s.nisn || ''))));
-    const wNis = Math.max(doc.getTextWidth('NIS'), ...siswa.map(s => doc.getTextWidth(String(s.nis || ''))));
+  const getNisWidths = (d, fontSize, pad) => {
+    d.setFont('helvetica', 'normal');
+    d.setFontSize(fontSize);
+    const wNisn = Math.max(d.getTextWidth('NISN'), ...siswa.map(s => d.getTextWidth(String(s.nisn || ''))));
+    const wNis = Math.max(d.getTextWidth('NIS'), ...siswa.map(s => d.getTextWidth(String(s.nis || ''))));
     return {
-      nisnColW: Math.max(19, Math.ceil(wNisn + pad * 2 + 3.5)),
-      nisColW: Math.max(18, Math.ceil(wNis + pad * 2 + 3.5))
+      nisnColW: Math.max(13, Math.ceil(wNisn + pad * 2 + 3)),
+      nisColW: Math.max(12, Math.ceil(wNis + pad * 2 + 3))
     };
   };
 
+  let doc;
   if (MODE === 'rekap') {
-    drawPdfHeader(doc, pageW, pink, 'LEGGER REKAP NILAI TAHFIDZ', schoolUp, sub, sem, cfg.tahun_ajaran);
     const head = [[
       'No', 'NISN', 'NIS', 'Nama Siswa', 'Target Hafalan',
       'Jml', 'Hafal', 'Rata2\nHafalan', 'Capai\n(%)',
@@ -462,77 +437,21 @@ function downloadTahfidzPDF() {
     body.push(mkStat('Nilai Tertinggi', 'max'));
     body.push(mkStat('Nilai Terendah', 'min'));
 
-    const fs = 7.2, pad = 1.4;
-    const { nisnColW, nisColW } = nisWidths(fs, pad);
+    doc = buildFitPdf(scale => {
+      const d = new jsPDF({ orientation: 'landscape', unit: 'mm', format: opt.format });
+      const pageW = d.internal.pageSize.getWidth();
+      const pageH = d.internal.pageSize.getHeight();
+      const mg = Math.max(6, 10 * Math.min(1, scale + 0.15));
+      const fs = Math.max(4.5, +(7.2 * scale).toFixed(2));
+      const pad = Math.max(0.45, +(1.4 * scale).toFixed(2));
+      const hdrScale = Math.max(0.72, scale);
+      const startY = drawPdfHeader(d, pageW, pink, 'LEGGER REKAP NILAI TAHFIDZ', schoolUp, sub, sem, cfg.tahun_ajaran, mg, hdrScale);
+      const { nisnColW, nisColW } = getNisWidths(d, fs, pad);
+      const wRatio = pageW / 330;
 
-    doc.autoTable({
-      startY: 30,
-      margin: { left: 10, right: 10, bottom: 14 },
-      head,
-      body,
-      theme: 'grid',
-      styles: { font: 'helvetica', fontSize: fs, cellPadding: pad, valign: 'middle', halign: 'center', lineColor: pink.border, lineWidth: 0.2, textColor: [40, 32, 38] },
-      headStyles: { fillColor: pink.primary, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
-      alternateRowStyles: { fillColor: pink.softBg },
-      columnStyles: {
-        0: { cellWidth: 7.5 },
-        1: { cellWidth: nisnColW, halign: 'center' },
-        2: { cellWidth: nisColW, halign: 'center' },
-        3: { cellWidth: 48, halign: 'left' },
-        4: { cellWidth: 46, halign: 'left' },
-        5: { cellWidth: 10 },
-        6: { cellWidth: 10 },
-        7: { cellWidth: 15 },
-        8: { cellWidth: 14 },
-        9: { cellWidth: 13 },
-        10: { cellWidth: 13 },
-        11: { cellWidth: 15 },
-        12: { cellWidth: 12 },
-        13: { cellWidth: 14 },
-        14: { cellWidth: 22 }
-      },
-      didParseCell: function (data) {
-        if (data.section !== 'body') return;
-        const r = data.row.index, c = data.column.index;
-        if (r >= statStartIdx) {
-          data.cell.styles.fillColor = r === statStartIdx ? pink.statBg : pink.statBg2;
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.textColor = pink.dark;
-          if (c === 3) data.cell.styles.halign = 'right';
-          return;
-        }
-        if (c === 7 || c === 13) data.cell.styles.fontStyle = 'bold';
-        if (c === 13 && siswa[r]?.nilaiAkhir != null && siswa[r].nilaiAkhir < 60) {
-          data.cell.styles.textColor = [217, 48, 37];
-        }
-      }
-    });
-  } else {
-    // Detail per Surah dibagi per 19 surah agar terbaca jelas di kertas F4 Landscape
-    const CHUNK = 19;
-    const chunks = [];
-    for (let i = 0; i < posList.length; i += CHUNK) chunks.push(posList.slice(i, i + CHUNK));
-    const fs = 6.2, pad = 1.1;
-    const { nisnColW, nisColW } = nisWidths(fs, pad);
-
-    chunks.forEach((part, idx) => {
-      if (idx > 0) doc.addPage();
-      const sNums = part.map(p => URUTAN[p - 1]);
-      const title = `LEGGER DETAIL HAFALAN TAHFIDZ (BAGIAN ${idx + 1} DARI ${chunks.length})`;
-      drawPdfHeader(doc, pageW, pink, title, schoolUp, sub, sem, cfg.tahun_ajaran);
-
-      const head = [['No', 'NISN', 'NIS', 'Nama Siswa', ...sNums.map(surahLatin)]];
-      const body = siswa.map((s, i) => [
-        i + 1, s.nisn || '', s.nis || '', s.nama, ...sNums.map(n => s.nilaiSurah[n] ?? '')
-      ]);
-      const statStartIdx = body.length;
-      body.push(['', '', '', 'Rata-rata Kelas', ...sNums.map(n => stat.surah[n].avg)]);
-      body.push(['', '', '', 'Nilai Tertinggi', ...sNums.map(n => stat.surah[n].max)]);
-      body.push(['', '', '', 'Nilai Terendah', ...sNums.map(n => stat.surah[n].min)]);
-
-      doc.autoTable({
-        startY: 30,
-        margin: { left: 10, right: 10, bottom: 14 },
+      d.autoTable({
+        startY,
+        margin: { left: mg, right: mg, bottom: opt.fitOnePage ? 8 : 14 },
         head,
         body,
         theme: 'grid',
@@ -540,10 +459,21 @@ function downloadTahfidzPDF() {
         headStyles: { fillColor: pink.primary, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
         alternateRowStyles: { fillColor: pink.softBg },
         columnStyles: {
-          0: { cellWidth: 7 },
+          0: { cellWidth: Math.max(6, 7.5 * wRatio) },
           1: { cellWidth: nisnColW, halign: 'center' },
           2: { cellWidth: nisColW, halign: 'center' },
-          3: { cellWidth: 38, halign: 'left' }
+          3: { cellWidth: Math.max(32, 46 * wRatio), halign: 'left' },
+          4: { cellWidth: Math.max(30, 44 * wRatio), halign: 'left' },
+          5: { cellWidth: Math.max(8, 10 * wRatio) },
+          6: { cellWidth: Math.max(8, 10 * wRatio) },
+          7: { cellWidth: Math.max(12, 15 * wRatio) },
+          8: { cellWidth: Math.max(11, 14 * wRatio) },
+          9: { cellWidth: Math.max(10.5, 13 * wRatio) },
+          10: { cellWidth: Math.max(10.5, 13 * wRatio) },
+          11: { cellWidth: Math.max(12, 15 * wRatio) },
+          12: { cellWidth: Math.max(10, 12 * wRatio) },
+          13: { cellWidth: Math.max(11, 14 * wRatio) },
+          14: { cellWidth: Math.max(17, 22 * wRatio) }
         },
         didParseCell: function (data) {
           if (data.section !== 'body') return;
@@ -555,110 +485,219 @@ function downloadTahfidzPDF() {
             if (c === 3) data.cell.styles.halign = 'right';
             return;
           }
-          if (c >= 4) {
-            const val = siswa[r]?.nilaiSurah?.[sNums[c - 4]];
-            if (val != null && val < 60) {
-              data.cell.styles.textColor = [217, 48, 37];
+          if (c === 7 || c === 13) data.cell.styles.fontStyle = 'bold';
+          if (c === 13 && siswa[r]?.nilaiAkhir != null && siswa[r].nilaiAkhir < 60) {
+            data.cell.styles.textColor = [217, 48, 37];
+          }
+        }
+      });
+
+      let y = d.lastAutoTable.finalY + 4 * hdrScale;
+      d.setFont('helvetica', 'italic');
+      d.setFontSize(Math.max(6, 7.5 * hdrScale));
+      d.setTextColor(115, 85, 100);
+      d.text('Keterangan: * = target khusus siswa. Nilai berwarna merah menandakan kurang (< 60).', mg, y);
+
+      const sigGap = 6.5 * hdrScale;
+      const sigBlockH = 26 * hdrScale;
+      y += sigGap;
+
+      const fits = d.getNumberOfPages() === 1 && (y + sigBlockH <= pageH - 8);
+      if (!opt.fitOnePage && y + sigBlockH > pageH - 10) {
+        d.addPage();
+        y = 20;
+      }
+
+      const leftX = pageW * 0.22;
+      const rightX = pageW * 0.78;
+      d.setFont('helvetica', 'normal');
+      d.setFontSize(Math.max(7, 9 * hdrScale));
+      d.setTextColor(40, 32, 38);
+      d.text('Mengetahui,', leftX, y, { align: 'center' });
+      d.text('Kepala Sekolah', leftX, y + 4.5 * hdrScale, { align: 'center' });
+      d.text(`${tempat}, ${tglText}`, rightX, y, { align: 'center' });
+      d.text('Guru Tahfidz', rightX, y + 4.5 * hdrScale, { align: 'center' });
+
+      d.setFont('helvetica', 'bold');
+      d.setTextColor(...pink.dark);
+      d.text(`( ${cfg.kepsek || '..............................'} )`, leftX, y + 22 * hdrScale, { align: 'center' });
+      d.text(`( ${guru || '..............................'} )`, rightX, y + 22 * hdrScale, { align: 'center' });
+
+      const totalPages = d.getNumberOfPages();
+      for (let p = 1; p <= totalPages; p++) {
+        d.setPage(p);
+        d.setFont('helvetica', 'normal');
+        d.setFontSize(7.2);
+        d.setTextColor(140, 105, 120);
+        d.text(`Halaman ${p} dari ${totalPages}`, pageW - mg, pageH - 5, { align: 'right' });
+      }
+      return { doc: d, fits };
+    }, opt.fitOnePage);
+  } else {
+    // Mode Detail per Surah: bagi kolom per 19 surah (A4: 16 surah) agar tetap terbaca rapi
+    const CHUNK = opt.paper === 'a4' ? 16 : 19;
+    const chunks = [];
+    for (let i = 0; i < posList.length; i += CHUNK) chunks.push(posList.slice(i, i + CHUNK));
+    const expectedPages = chunks.length + 1;
+
+    doc = buildFitPdf(scale => {
+      const d = new jsPDF({ orientation: 'landscape', unit: 'mm', format: opt.format });
+      const pageW = d.internal.pageSize.getWidth();
+      const pageH = d.internal.pageSize.getHeight();
+      const mg = Math.max(6, 10 * Math.min(1, scale + 0.15));
+      const fs = Math.max(4.5, +(6.2 * scale).toFixed(2));
+      const pad = Math.max(0.45, +(1.1 * scale).toFixed(2));
+      const hdrScale = Math.max(0.72, scale);
+      const { nisnColW, nisColW } = getNisWidths(d, fs, pad);
+      const wRatio = pageW / 330;
+
+      chunks.forEach((part, idx) => {
+        if (idx > 0) d.addPage();
+        const sNums = part.map(p => URUTAN[p - 1]);
+        const title = `LEGGER DETAIL HAFALAN TAHFIDZ (BAGIAN ${idx + 1} DARI ${chunks.length})`;
+        const startY = drawPdfHeader(d, pageW, pink, title, schoolUp, sub, sem, cfg.tahun_ajaran, mg, hdrScale);
+
+        const head = [['No', 'NISN', 'NIS', 'Nama Siswa', ...sNums.map(surahLatin)]];
+        const body = siswa.map((s, i) => [
+          i + 1, s.nisn || '', s.nis || '', s.nama, ...sNums.map(n => s.nilaiSurah[n] ?? '')
+        ]);
+        const statStartIdx = body.length;
+        body.push(['', '', '', 'Rata-rata Kelas', ...sNums.map(n => stat.surah[n].avg)]);
+        body.push(['', '', '', 'Nilai Tertinggi', ...sNums.map(n => stat.surah[n].max)]);
+        body.push(['', '', '', 'Nilai Terendah', ...sNums.map(n => stat.surah[n].min)]);
+
+        d.autoTable({
+          startY,
+          margin: { left: mg, right: mg, bottom: opt.fitOnePage ? 8 : 14 },
+          head,
+          body,
+          theme: 'grid',
+          styles: { font: 'helvetica', fontSize: fs, cellPadding: pad, valign: 'middle', halign: 'center', lineColor: pink.border, lineWidth: 0.2, textColor: [40, 32, 38] },
+          headStyles: { fillColor: pink.primary, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
+          alternateRowStyles: { fillColor: pink.softBg },
+          columnStyles: {
+            0: { cellWidth: Math.max(5.5, 7 * wRatio) },
+            1: { cellWidth: nisnColW, halign: 'center' },
+            2: { cellWidth: nisColW, halign: 'center' },
+            3: { cellWidth: Math.max(28, 38 * wRatio), halign: 'left' }
+          },
+          didParseCell: function (data) {
+            if (data.section !== 'body') return;
+            const r = data.row.index, c = data.column.index;
+            if (r >= statStartIdx) {
+              data.cell.styles.fillColor = r === statStartIdx ? pink.statBg : pink.statBg2;
               data.cell.styles.fontStyle = 'bold';
+              data.cell.styles.textColor = pink.dark;
+              if (c === 3) data.cell.styles.halign = 'right';
+              return;
+            }
+            if (c >= 4) {
+              const val = siswa[r]?.nilaiSurah?.[sNums[c - 4]];
+              if (val != null && val < 60) {
+                data.cell.styles.textColor = [217, 48, 37];
+                data.cell.styles.fontStyle = 'bold';
+              }
+            }
+          }
+        });
+      });
+
+      // Halaman penutup rekap bacaan & nilai akhir
+      d.addPage();
+      const startYR = drawPdfHeader(d, pageW, pink, 'REKAP BACAAN (TAHSIN) & NILAI AKHIR TAHFIDZ', schoolUp, sub, sem, cfg.tahun_ajaran, mg, hdrScale);
+      const fsR = Math.max(4.8, +(7.5 * scale).toFixed(2));
+      const padR = Math.max(0.5, +(1.4 * scale).toFixed(2));
+      const nwR = getNisWidths(d, fsR, padR);
+      const bodyR = siswa.map((s, i) => [
+        i + 1, s.nisn || '', s.nis || '', s.nama + (s.khusus ? ' *' : ''), s.rataHafalan ?? '',
+        s.pen != null ? s.pen + '%' : '', s.tajwid ?? '', s.tartil ?? '',
+        s.fashahah ?? '', s.adab ?? '', s.nilaiAkhir ?? '', s.predikat
+      ]);
+      const stIdxR = bodyR.length;
+      const mkR = (lbl, k) => ['', '', '', lbl, stat.rataHafalan[k], stat.pen[k] !== '' ? stat.pen[k] + '%' : '', stat.tajwid[k], stat.tartil[k], stat.fashahah[k], stat.adab[k], stat.nilaiAkhir[k], ''];
+      bodyR.push(mkR('Rata-rata Kelas', 'avg'));
+      bodyR.push(mkR('Nilai Tertinggi', 'max'));
+      bodyR.push(mkR('Nilai Terendah', 'min'));
+
+      d.autoTable({
+        startY: startYR,
+        margin: { left: mg, right: mg, bottom: opt.fitOnePage ? 8 : 14 },
+        head: [['No', 'NISN', 'NIS', 'Nama Siswa', 'Rata2 Hafalan', 'Pencapaian', 'Tajwid', 'Tartil', 'Fashahah', 'Adab', 'Nilai Akhir', 'Predikat']],
+        body: bodyR,
+        theme: 'grid',
+        styles: { font: 'helvetica', fontSize: fsR, cellPadding: padR, valign: 'middle', halign: 'center', lineColor: pink.border, lineWidth: 0.2, textColor: [40, 32, 38] },
+        headStyles: { fillColor: pink.primary, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
+        alternateRowStyles: { fillColor: pink.softBg },
+        columnStyles: {
+          0: { cellWidth: 8 },
+          1: { cellWidth: nwR.nisnColW, halign: 'center' },
+          2: { cellWidth: nwR.nisColW, halign: 'center' },
+          3: { halign: 'left' }
+        },
+        didParseCell: function (data) {
+          if (data.section !== 'body') return;
+          const r = data.row.index, c = data.column.index;
+          if (r >= stIdxR) {
+            data.cell.styles.fillColor = r === stIdxR ? pink.statBg : pink.statBg2;
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.textColor = pink.dark;
+            if (c === 3) data.cell.styles.halign = 'right';
+            return;
+          }
+          if (c === 10) {
+            data.cell.styles.fontStyle = 'bold';
+            if (siswa[r]?.nilaiAkhir != null && siswa[r].nilaiAkhir < 60) {
+              data.cell.styles.textColor = [217, 48, 37];
             }
           }
         }
       });
-    });
 
-    // Halaman penutup berisi rekap bacaan & nilai akhir
-    doc.addPage();
-    drawPdfHeader(doc, pageW, pink, 'REKAP BACAAN (TAHSIN) & NILAI AKHIR TAHFIDZ', schoolUp, sub, sem, cfg.tahun_ajaran);
-    const fsR = 7.5, padR = 1.4;
-    const nwR = nisWidths(fsR, padR);
-    const bodyR = siswa.map((s, i) => [
-      i + 1, s.nisn || '', s.nis || '', s.nama + (s.khusus ? ' *' : ''), s.rataHafalan ?? '',
-      s.pen != null ? s.pen + '%' : '', s.tajwid ?? '', s.tartil ?? '',
-      s.fashahah ?? '', s.adab ?? '', s.nilaiAkhir ?? '', s.predikat
-    ]);
-    const stIdxR = bodyR.length;
-    const mkR = (lbl, k) => ['', '', '', lbl, stat.rataHafalan[k], stat.pen[k] !== '' ? stat.pen[k] + '%' : '', stat.tajwid[k], stat.tartil[k], stat.fashahah[k], stat.adab[k], stat.nilaiAkhir[k], ''];
-    bodyR.push(mkR('Rata-rata Kelas', 'avg'));
-    bodyR.push(mkR('Nilai Tertinggi', 'max'));
-    bodyR.push(mkR('Nilai Terendah', 'min'));
+      let y = d.lastAutoTable.finalY + 4 * hdrScale;
+      d.setFont('helvetica', 'italic');
+      d.setFontSize(Math.max(6, 7.5 * hdrScale));
+      d.setTextColor(115, 85, 100);
+      d.text('Keterangan: * = target khusus siswa. Nilai berwarna merah menandakan kurang (< 60). Nama surah ditampilkan dalam huruf Latin.', mg, y);
 
-    doc.autoTable({
-      startY: 30,
-      margin: { left: 10, right: 10, bottom: 14 },
-      head: [['No', 'NISN', 'NIS', 'Nama Siswa', 'Rata2 Hafalan', 'Pencapaian', 'Tajwid', 'Tartil', 'Fashahah', 'Adab', 'Nilai Akhir', 'Predikat']],
-      body: bodyR,
-      theme: 'grid',
-      styles: { font: 'helvetica', fontSize: fsR, cellPadding: padR, valign: 'middle', halign: 'center', lineColor: pink.border, lineWidth: 0.2, textColor: [40, 32, 38] },
-      headStyles: { fillColor: pink.primary, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
-      alternateRowStyles: { fillColor: pink.softBg },
-      columnStyles: {
-        0: { cellWidth: 8 },
-        1: { cellWidth: nwR.nisnColW, halign: 'center' },
-        2: { cellWidth: nwR.nisColW, halign: 'center' },
-        3: { halign: 'left' }
-      },
-      didParseCell: function (data) {
-        if (data.section !== 'body') return;
-        const r = data.row.index, c = data.column.index;
-        if (r >= stIdxR) {
-          data.cell.styles.fillColor = r === stIdxR ? pink.statBg : pink.statBg2;
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.textColor = pink.dark;
-          if (c === 3) data.cell.styles.halign = 'right';
-          return;
-        }
-        if (c === 10) {
-          data.cell.styles.fontStyle = 'bold';
-          if (siswa[r]?.nilaiAkhir != null && siswa[r].nilaiAkhir < 60) {
-            data.cell.styles.textColor = [217, 48, 37];
-          }
-        }
+      const sigGap = 6.5 * hdrScale;
+      const sigBlockH = 26 * hdrScale;
+      y += sigGap;
+
+      const fits = d.getNumberOfPages() === expectedPages && (y + sigBlockH <= pageH - 8);
+      if (!opt.fitOnePage && y + sigBlockH > pageH - 10) {
+        d.addPage();
+        y = 20;
       }
-    });
-  }
 
-  let y = doc.lastAutoTable.finalY + 5;
-  doc.setFont('helvetica', 'italic');
-  doc.setFontSize(7.5);
-  doc.setTextColor(115, 85, 100);
-  doc.text('Keterangan: * = target khusus siswa. Nilai berwarna merah menandakan kurang (< 60). Nama surah ditampilkan dalam huruf Latin agar terbaca rapi di PDF.', 10, y);
+      const leftX = pageW * 0.22;
+      const rightX = pageW * 0.78;
+      d.setFont('helvetica', 'normal');
+      d.setFontSize(Math.max(7, 9 * hdrScale));
+      d.setTextColor(40, 32, 38);
+      d.text('Mengetahui,', leftX, y, { align: 'center' });
+      d.text('Kepala Sekolah', leftX, y + 4.5 * hdrScale, { align: 'center' });
+      d.text(`${tempat}, ${tglText}`, rightX, y, { align: 'center' });
+      d.text('Guru Tahfidz', rightX, y + 4.5 * hdrScale, { align: 'center' });
 
-  // Blok tanda tangan Kepala Sekolah & Guru Tahfidz
-  y += 9;
-  if (y + 32 > pageH - 10) {
-    doc.addPage();
-    y = 20;
-  }
+      d.setFont('helvetica', 'bold');
+      d.setTextColor(...pink.dark);
+      d.text(`( ${cfg.kepsek || '..............................'} )`, leftX, y + 22 * hdrScale, { align: 'center' });
+      d.text(`( ${guru || '..............................'} )`, rightX, y + 22 * hdrScale, { align: 'center' });
 
-  const tempat = cfg['tempat_' + g] || '..............';
-  const tglText = typeof tgl === 'function' ? tgl(cfg['tgl_' + g]) : (cfg['tgl_' + g] || '..............');
-  const leftX = pageW * 0.22;
-  const rightX = pageW * 0.78;
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(40, 32, 38);
-  doc.text('Mengetahui,', leftX, y, { align: 'center' });
-  doc.text('Kepala Sekolah', leftX, y + 5, { align: 'center' });
-  doc.text(`${tempat}, ${tglText}`, rightX, y, { align: 'center' });
-  doc.text('Guru Tahfidz', rightX, y + 5, { align: 'center' });
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...pink.dark);
-  doc.text(`( ${cfg.kepsek || '..............................'} )`, leftX, y + 25, { align: 'center' });
-  doc.text(`( ${guru || '..............................'} )`, rightX, y + 25, { align: 'center' });
-
-  const totalPages = doc.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(140, 105, 120);
-    doc.text(`Halaman ${p} dari ${totalPages}`, pageW - 10, pageH - 6, { align: 'right' });
+      const totalPages = d.getNumberOfPages();
+      for (let p = 1; p <= totalPages; p++) {
+        d.setPage(p);
+        d.setFont('helvetica', 'normal');
+        d.setFontSize(7.2);
+        d.setTextColor(140, 105, 120);
+        d.text(`Halaman ${p} dari ${totalPages}`, pageW - mg, pageH - 5, { align: 'right' });
+      }
+      return { doc: d, fits };
+    }, opt.fitOnePage);
   }
 
   const fname = `Legger_Tahfidz_Kelas_${slugFile(kelas)}_Sem${sem}_${slugFile(cfg.tahun_ajaran)}.pdf`;
   doc.save(fname);
-  logit(`Download legger tahfidz PDF kelas ${kelas} semester ${sem} (${MODE})`);
+  logit(`Download legger tahfidz PDF kelas ${kelas} semester ${sem} (${MODE}, ${opt.paper.toUpperCase()}, ${opt.fitOnePage ? '1 hal' : 'normal'})`);
   toast('File legger tahfidz PDF berhasil diunduh.');
 }

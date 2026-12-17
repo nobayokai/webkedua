@@ -1,5 +1,6 @@
-// Download Legger Nilai Mata Pelajaran (Guru Bidang Studi) — Excel & PDF + Tanda Tangan
+// Download Legger Nilai Mata Pelajaran (Guru Bidang Studi) — Excel & PDF + Popup A4/F4 & 1 Halaman
 let MM = [], SEL_ID = '', SM = 1, SHOW_DESC = true, LM = null;
+const slugFile = s => String(s || '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 (async () => {
   if (!await init()) return;
@@ -17,38 +18,6 @@ let MM = [], SEL_ID = '', SM = 1, SHOW_DESC = true, LM = null;
     showMapel();
   } catch (e) { fail(e); }
 })();
-
-// Ambil warna tema pink dari CSS variabel --pink (mengikuti tema rapor sekolah)
-function getPinkTheme() {
-  let rgb = [219, 39, 119]; // fallback #db2777
-  try {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue('--pink').trim();
-    if (raw) {
-      if (raw.startsWith('#')) {
-        let h = raw.slice(1);
-        if (h.length === 3) h = h.split('').map(c => c + c).join('');
-        if (h.length === 6) {
-          const n = parseInt(h, 16);
-          rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-        }
-      } else {
-        const m = raw.match(/rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-        if (m) rgb = [+m[1], +m[2], +m[3]];
-      }
-    }
-  } catch (e) {}
-  const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
-  return {
-    primary: rgb,
-    dark: mix(rgb, [45, 10, 28], 0.35),
-    softBg: mix(rgb, [255, 255, 255], 0.93),
-    statBg: mix(rgb, [255, 255, 255], 0.84),
-    statBg2: mix(rgb, [255, 255, 255], 0.90),
-    border: mix(rgb, [255, 255, 255], 0.68)
-  };
-}
-
-const slugFile = s => String(s || '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 async function loadLeggerMapel(mapelId, sem) {
   const m = MM.find(x => String(x.id) === String(mapelId));
@@ -221,7 +190,6 @@ function downloadMapelXLSX() {
   aoa.push(['', '', '', 'Nilai Terendah', stat.min, '']);
   aoa.push(['', '', '', 'Tuntas / Belum Tuntas / Kosong', `${stat.tuntas} / ${stat.belum} / ${stat.kosong}`, '']);
 
-  // Blok tanda tangan Kepala Sekolah & Guru Mata Pelajaran
   aoa.push([]);
   aoa.push([]);
   const sigRightCol = SHOW_DESC ? 6 : 5;
@@ -240,12 +208,7 @@ function downloadMapelXLSX() {
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = [
-    { wch: 5 },   // No
-    { wch: 14 },  // NISN
-    { wch: 13 },  // NIS
-    { wch: 28 },  // Nama Siswa
-    { wch: 10 },  // Nilai
-    { wch: 16 },  // Keterangan
+    { wch: 5 }, { wch: 14 }, { wch: 13 }, { wch: 28 }, { wch: 10 }, { wch: 16 },
     ...(SHOW_DESC ? [{ wch: 62 }] : [])
   ];
 
@@ -263,53 +226,26 @@ function downloadMapelPDF() {
     toast('Library PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.', 1);
     return;
   }
+  openPdfModal(opt => generateMapelPDF(opt), {
+    subtitle: `${LM.m.nama} — Kelas ${LM.m.kelas} • Semester ${LM.sem == 1 ? '1 (Ganjil)' : '2 (Genap)'}`
+  });
+}
 
+function generateMapelPDF(opt) {
   const { jsPDF } = window.jspdf;
   const pink = getPinkTheme();
-  // Jika sertakan deskripsi TP pakai F4 Landscape, jika ringkas pakai F4 Portrait
-  const doc = new jsPDF({
-    orientation: SHOW_DESC ? 'landscape' : 'portrait',
-    unit: 'mm',
-    format: [215, 330]
-  });
-  const pageW = doc.internal.pageSize.getWidth();
-  const pageH = doc.internal.pageSize.getHeight();
-
   const { m, sem, guru, siswa, stat, cfg } = LM;
   const semText = sem == 1 ? '1 (Ganjil)' : '2 (Genap)';
   const g = sem == 1 ? 'ganjil' : 'genap';
-
-  // Banner Kop Pink bergaya Rapor Sekolah
-  doc.setFillColor(...pink.primary);
-  doc.roundedRect(10, 8, pageW - 20, 9.5, 2, 2, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
-  doc.setTextColor(255, 255, 255);
-  doc.text('LEGGER NILAI MATA PELAJARAN', 14, 14);
-  doc.text(`SEMESTER ${sem} (${sem == 1 ? 'GANJIL' : 'GENAP'})  •  ${cfg.tahun_ajaran || '-'}`, pageW - 14, 14, { align: 'right' });
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
-  doc.setTextColor(...pink.dark);
-  doc.text(String(cfg.sekolah_nama || 'Rapor Digital').toUpperCase(), pageW / 2, 22.5, { align: 'center' });
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(70, 55, 65);
-  doc.text(`Mata Pelajaran: ${m.nama}   |   Kelas: ${m.kelas}   |   KKM: ${m.kkm}`, pageW / 2, 27, { align: 'center' });
-  doc.text(`Semester: ${semText}   |   Tahun Pelajaran: ${cfg.tahun_ajaran || '-'}   |   Guru Mapel: ${guru || '-'}`, pageW / 2, 31.2, { align: 'center' });
+  const tempat = cfg['tempat_' + g] || '..............';
+  const tglText = typeof tgl === 'function' ? tgl(cfg['tgl_' + g]) : (cfg['tgl_' + g] || '..............');
 
   const head = [['No', 'NISN', 'NIS', 'Nama Siswa', 'Nilai', 'Keterangan', ...(SHOW_DESC ? ['Deskripsi Capaian Kompetensi'] : [])]];
   const body = siswa.map((s, i) => [
-    i + 1,
-    s.nisn || '',
-    s.nis || '',
-    s.nama,
-    s.nilai != null ? String(s.nilai) : '',
-    s.status,
+    i + 1, s.nisn || '', s.nis || '', s.nama,
+    s.nilai != null ? String(s.nilai) : '', s.status,
     ...(SHOW_DESC ? [s.desc || ''] : [])
   ]);
-
   const statStartIdx = body.length;
   const blankTail = SHOW_DESC ? [''] : [];
   body.push(['', '', '', 'KKM', m.kkm != null ? String(m.kkm) : '', '', ...blankTail]);
@@ -317,123 +253,142 @@ function downloadMapelPDF() {
   body.push(['', '', '', 'Nilai Tertinggi', String(stat.max ?? ''), '', ...blankTail]);
   body.push(['', '', '', 'Nilai Terendah', String(stat.min ?? ''), '', ...blankTail]);
 
-  const fontSize = SHOW_DESC ? 7.5 : 8.5;
-  const pad = SHOW_DESC ? 1.6 : 1.9;
+  const baseFs = SHOW_DESC ? 7.5 : 8.5;
+  const basePad = SHOW_DESC ? 1.6 : 1.9;
 
-  // Hitung lebar kolom NISN & NIS agar PASTI muat 1 baris tanpa terpotong
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(fontSize);
-  const maxNisnW = Math.max(doc.getTextWidth('NISN'), ...siswa.map(s => doc.getTextWidth(String(s.nisn || ''))));
-  const maxNisW = Math.max(doc.getTextWidth('NIS'), ...siswa.map(s => doc.getTextWidth(String(s.nis || ''))));
-  const nisnColW = Math.max(20, Math.ceil(maxNisnW + pad * 2 + 3.5));
-  const nisColW = Math.max(19, Math.ceil(maxNisW + pad * 2 + 3.5));
+  const doc = buildFitPdf(scale => {
+    const d = new jsPDF({ orientation: SHOW_DESC ? 'landscape' : 'portrait', unit: 'mm', format: opt.format });
+    const pageW = d.internal.pageSize.getWidth();
+    const pageH = d.internal.pageSize.getHeight();
+    const mg = Math.max(6, 10 * Math.min(1, scale + 0.15));
+    const fs = Math.max(4.5, +(baseFs * scale).toFixed(2));
+    const pad = Math.max(0.45, +(basePad * scale).toFixed(2));
+    const hdrScale = Math.max(0.72, scale);
 
-  const columnStyles = SHOW_DESC ? {
-    0: { cellWidth: 9 },
-    1: { cellWidth: nisnColW, halign: 'center' },
-    2: { cellWidth: nisColW, halign: 'center' },
-    3: { cellWidth: 50, halign: 'left' },
-    4: { cellWidth: 14 },
-    5: { cellWidth: 24 },
-    6: { halign: 'left' }
-  } : {
-    0: { cellWidth: 10 },
-    1: { cellWidth: nisnColW, halign: 'center' },
-    2: { cellWidth: nisColW, halign: 'center' },
-    3: { halign: 'left' },
-    4: { cellWidth: 20 },
-    5: { cellWidth: 32 }
-  };
+    const topY = Math.max(5, 8 * hdrScale);
+    const barH = 9.5 * hdrScale;
+    d.setFillColor(...pink.primary);
+    d.roundedRect(mg, topY, pageW - mg * 2, barH, 2, 2, 'F');
+    d.setFont('helvetica', 'bold');
+    d.setFontSize(10.5 * hdrScale);
+    d.setTextColor(255, 255, 255);
+    d.text('LEGGER NILAI MATA PELAJARAN', mg + 4, topY + barH * 0.65);
+    d.text(`SEMESTER ${sem} (${sem == 1 ? 'GANJIL' : 'GENAP'})  •  ${cfg.tahun_ajaran || '-'}`, pageW - mg - 4, topY + barH * 0.65, { align: 'right' });
 
-  doc.autoTable({
-    startY: 34.5,
-    margin: { left: 10, right: 10, bottom: 14 },
-    head,
-    body,
-    theme: 'grid',
-    styles: {
-      font: 'helvetica',
-      fontSize,
-      cellPadding: pad,
-      valign: 'middle',
-      halign: 'center',
-      lineColor: pink.border,
-      lineWidth: 0.2,
-      textColor: [40, 32, 38]
-    },
-    headStyles: {
-      fillColor: pink.primary,
-      textColor: [255, 255, 255],
-      fontStyle: 'bold',
-      halign: 'center'
-    },
-    alternateRowStyles: {
-      fillColor: pink.softBg
-    },
-    columnStyles,
-    didParseCell: function (data) {
-      if (data.section !== 'body') return;
-      const r = data.row.index;
-      const c = data.column.index;
-      if (r >= statStartIdx) {
-        data.cell.styles.fillColor = r === statStartIdx ? pink.statBg : pink.statBg2;
-        data.cell.styles.fontStyle = 'bold';
-        data.cell.styles.textColor = pink.dark;
-        if (c === 3) data.cell.styles.halign = 'right';
-        return;
+    const schoolY = topY + barH + 4.8 * hdrScale;
+    d.setFont('helvetica', 'bold');
+    d.setFontSize(10.5 * hdrScale);
+    d.setTextColor(...pink.dark);
+    d.text(String(cfg.sekolah_nama || 'Rapor Digital').toUpperCase(), pageW / 2, schoolY, { align: 'center' });
+
+    const sub1Y = schoolY + 4.2 * hdrScale;
+    const sub2Y = sub1Y + 4 * hdrScale;
+    d.setFont('helvetica', 'normal');
+    d.setFontSize(8.5 * hdrScale);
+    d.setTextColor(70, 55, 65);
+    d.text(`Mata Pelajaran: ${m.nama}   |   Kelas: ${m.kelas}   |   KKM: ${m.kkm}`, pageW / 2, sub1Y, { align: 'center' });
+    d.text(`Semester: ${semText}   |   Tahun Pelajaran: ${cfg.tahun_ajaran || '-'}   |   Guru Mapel: ${guru || '-'}`, pageW / 2, sub2Y, { align: 'center' });
+
+    d.setFont('helvetica', 'normal');
+    d.setFontSize(fs);
+    const maxNisnW = Math.max(d.getTextWidth('NISN'), ...siswa.map(s => d.getTextWidth(String(s.nisn || ''))));
+    const maxNisW = Math.max(d.getTextWidth('NIS'), ...siswa.map(s => d.getTextWidth(String(s.nis || ''))));
+    const nisnColW = Math.max(14, Math.ceil(maxNisnW + pad * 2 + 3));
+    const nisColW = Math.max(13, Math.ceil(maxNisW + pad * 2 + 3));
+
+    const columnStyles = SHOW_DESC ? {
+      0: { cellWidth: 8 },
+      1: { cellWidth: nisnColW, halign: 'center' },
+      2: { cellWidth: nisColW, halign: 'center' },
+      3: { cellWidth: Math.max(36, 48 * (pageW / 330)), halign: 'left' },
+      4: { cellWidth: 13 },
+      5: { cellWidth: 22 },
+      6: { halign: 'left' }
+    } : {
+      0: { cellWidth: 9 },
+      1: { cellWidth: nisnColW, halign: 'center' },
+      2: { cellWidth: nisColW, halign: 'center' },
+      3: { halign: 'left' },
+      4: { cellWidth: 18 },
+      5: { cellWidth: 28 }
+    };
+
+    d.autoTable({
+      startY: sub2Y + 3 * hdrScale,
+      margin: { left: mg, right: mg, bottom: opt.fitOnePage ? 8 : 14 },
+      head,
+      body,
+      theme: 'grid',
+      styles: {
+        font: 'helvetica', fontSize: fs, cellPadding: pad, valign: 'middle', halign: 'center',
+        lineColor: pink.border, lineWidth: 0.2, textColor: [40, 32, 38]
+      },
+      headStyles: { fillColor: pink.primary, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
+      alternateRowStyles: { fillColor: pink.softBg },
+      columnStyles,
+      didParseCell: function (data) {
+        if (data.section !== 'body') return;
+        const r = data.row.index, c = data.column.index;
+        if (r >= statStartIdx) {
+          data.cell.styles.fillColor = r === statStartIdx ? pink.statBg : pink.statBg2;
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.textColor = pink.dark;
+          if (c === 3) data.cell.styles.halign = 'right';
+          return;
+        }
+        if (siswa[r]?.status === 'Belum Tuntas' && (c === 4 || c === 5)) {
+          data.cell.styles.textColor = [217, 48, 37];
+          data.cell.styles.fontStyle = 'bold';
+        } else if (c === 4) {
+          data.cell.styles.fontStyle = 'bold';
+        }
       }
-      if (siswa[r]?.status === 'Belum Tuntas' && (c === 4 || c === 5)) {
-        data.cell.styles.textColor = [217, 48, 37];
-        data.cell.styles.fontStyle = 'bold';
-      } else if (c === 4) {
-        data.cell.styles.fontStyle = 'bold';
-      }
+    });
+
+    let y = d.lastAutoTable.finalY + 4 * hdrScale;
+    d.setFont('helvetica', 'italic');
+    d.setFontSize(Math.max(6, 7.5 * hdrScale));
+    d.setTextColor(115, 85, 100);
+    d.text(`Ringkasan: Tuntas ${stat.tuntas} siswa, Belum Tuntas ${stat.belum} siswa, Belum Diisi ${stat.kosong} siswa. Nilai merah = di bawah KKM (${m.kkm}).`, mg, y);
+
+    const sigGap = 6.5 * hdrScale;
+    const sigBlockH = 26 * hdrScale;
+    y += sigGap;
+
+    const fits = d.getNumberOfPages() === 1 && (y + sigBlockH <= pageH - 8);
+    if (!opt.fitOnePage && y + sigBlockH > pageH - 10) {
+      d.addPage();
+      y = 20;
     }
-  });
 
-  let y = doc.lastAutoTable.finalY + 5;
-  doc.setFont('helvetica', 'italic');
-  doc.setFontSize(7.5);
-  doc.setTextColor(115, 85, 100);
-  doc.text(`Ringkasan: Tuntas ${stat.tuntas} siswa, Belum Tuntas ${stat.belum} siswa, Belum Diisi ${stat.kosong} siswa. Nilai berwarna merah menandakan di bawah KKM (${m.kkm}).`, 10, y);
+    const leftX = pageW * 0.22;
+    const rightX = pageW * 0.78;
+    d.setFont('helvetica', 'normal');
+    d.setFontSize(Math.max(7, 9 * hdrScale));
+    d.setTextColor(40, 32, 38);
+    d.text('Mengetahui,', leftX, y, { align: 'center' });
+    d.text('Kepala Sekolah', leftX, y + 4.5 * hdrScale, { align: 'center' });
+    d.text(`${tempat}, ${tglText}`, rightX, y, { align: 'center' });
+    d.text('Guru Mata Pelajaran', rightX, y + 4.5 * hdrScale, { align: 'center' });
 
-  // Blok tanda tangan Kepala Sekolah & Guru Mata Pelajaran
-  y += 9;
-  if (y + 32 > pageH - 10) {
-    doc.addPage();
-    y = 20;
-  }
+    d.setFont('helvetica', 'bold');
+    d.setTextColor(...pink.dark);
+    d.text(`( ${cfg.kepsek || '..............................'} )`, leftX, y + 22 * hdrScale, { align: 'center' });
+    d.text(`( ${guru || '..............................'} )`, rightX, y + 22 * hdrScale, { align: 'center' });
 
-  const tempat = cfg['tempat_' + g] || '..............';
-  const tglText = typeof tgl === 'function' ? tgl(cfg['tgl_' + g]) : (cfg['tgl_' + g] || '..............');
-  const leftX = pageW * 0.22;
-  const rightX = pageW * 0.78;
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(40, 32, 38);
-  doc.text('Mengetahui,', leftX, y, { align: 'center' });
-  doc.text('Kepala Sekolah', leftX, y + 5, { align: 'center' });
-  doc.text(`${tempat}, ${tglText}`, rightX, y, { align: 'center' });
-  doc.text('Guru Mata Pelajaran', rightX, y + 5, { align: 'center' });
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...pink.dark);
-  doc.text(`( ${cfg.kepsek || '..............................'} )`, leftX, y + 25, { align: 'center' });
-  doc.text(`( ${guru || '..............................'} )`, rightX, y + 25, { align: 'center' });
-
-  // Nomor halaman
-  const totalPages = doc.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(140, 105, 120);
-    doc.text(`Halaman ${p} dari ${totalPages}`, pageW - 10, pageH - 6, { align: 'right' });
-  }
+    const totalPages = d.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      d.setPage(p);
+      d.setFont('helvetica', 'normal');
+      d.setFontSize(7.2);
+      d.setTextColor(140, 105, 120);
+      d.text(`Halaman ${p} dari ${totalPages}`, pageW - mg, pageH - 5, { align: 'right' });
+    }
+    return { doc: d, fits };
+  }, opt.fitOnePage);
 
   const fname = `Legger_${slugFile(m.nama)}_Kelas_${slugFile(m.kelas)}_Sem${sem}_${slugFile(cfg.tahun_ajaran)}.pdf`;
   doc.save(fname);
-  logit(`Download legger mapel PDF ${m.nama} kelas ${m.kelas} semester ${sem}`);
+  logit(`Download legger mapel PDF ${m.nama} kelas ${m.kelas} semester ${sem} (${opt.paper.toUpperCase()}, ${opt.fitOnePage ? '1 hal' : 'normal'})`);
   toast('File legger PDF berhasil diunduh.');
 }
