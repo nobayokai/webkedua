@@ -322,6 +322,7 @@ function renderMapel() {
       </label>` : ''}
       <button class="btn" onclick="downloadMapelXLSX()">Download Excel (.xlsx)</button>
       <button class="btn alt" onclick="downloadMapelPDF()">Download PDF (.pdf)</button>
+      <button class="btn ghost" onclick="downloadMapelPDF('print')">Cetak Langsung</button>
     </div>
     <p class="muted" style="margin:0">${infoHTML}</p>
   </div>
@@ -444,8 +445,8 @@ function downloadMapelXLSX() {
   toast('File legger Excel berhasil diunduh.');
 }
 
-function downloadMapelPDF() {
-  if (!LM || !LM.siswa.length) { toast('Tidak ada data untuk diunduh.', 1); return; }
+function downloadMapelPDF(action = 'download') {
+  if (!LM || !LM.siswa.length) { toast(action === 'print' ? 'Tidak ada data untuk dicetak.' : 'Tidak ada data untuk diunduh.', 1); return; }
   if (!window.jspdf || !window.jspdf.jsPDF) {
     toast('Library PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.', 1);
     return;
@@ -453,7 +454,7 @@ function downloadMapelPDF() {
   const sub = LM.isMulti
     ? `Gabungan ${LM.mapels.map(m => m.nama).join(', ')} — Kelas ${LM.kelas} • Semester ${LM.sem == 1 ? '1 (Ganjil)' : '2 (Genap)'}`
     : `${LM.m.nama} — Kelas ${LM.m.kelas} • Semester ${LM.sem == 1 ? '1 (Ganjil)' : '2 (Genap)'}`;
-  openPdfModal(opt => generateMapelPDF(opt), { subtitle: sub });
+  openPdfModal(opt => generateMapelPDF(opt), { subtitle: sub, defaultAction: action });
 }
 
 function generateMapelPDF(opt) {
@@ -629,9 +630,12 @@ function generateMapelPDF(opt) {
 
     const tag = mapels.length <= 3 ? slugFile(mapels.map(m => m.nama).join('_')) : `${mapels.length}Mapel`;
     const fname = `Legger_${tag}_Kelas_${slugFile(kelas)}_Sem${sem}_${slugFile(cfg.tahun_ajaran)}.pdf`;
-    doc.save(fname);
-    logit(`Download legger mapel gabungan PDF (${mapelNames}) kelas ${kelas} semester ${sem} (${opt.paper.toUpperCase()}, ${opt.fitOnePage ? '1 hal' : 'normal'})`);
-    toast('File legger PDF berhasil diunduh.');
+    outputLeggerPdf(
+      doc,
+      fname,
+      opt,
+      `${opt.action === 'print' ? 'Cetak' : 'Download'} legger mapel gabungan PDF (${mapelNames}) kelas ${kelas} semester ${sem} (${opt.paper.toUpperCase()}, ${opt.fitOnePage ? '1 hal' : 'normal'})`
+    );
     return;
   }
 
@@ -785,7 +789,10 @@ function generateMapelPDF(opt) {
   }, opt.fitOnePage);
 
   const fname = `Legger_${slugFile(m.nama)}_Kelas_${slugFile(m.kelas)}_Sem${sem}_${slugFile(cfg.tahun_ajaran)}.pdf`;
-  doc.save(fname);
-  logit(`Download legger mapel PDF ${m.nama} kelas ${m.kelas} semester ${sem} (${opt.paper.toUpperCase()}, ${opt.fitOnePage ? '1 hal' : 'normal'})`);
-  toast('File legger PDF berhasil diunduh.');
+  outputLeggerPdf(
+    doc,
+    fname,
+    opt,
+    `${opt.action === 'print' ? 'Cetak' : 'Download'} legger mapel PDF ${m.nama} kelas ${m.kelas} semester ${sem} (${opt.paper.toUpperCase()}, ${opt.fitOnePage ? '1 hal' : 'normal'})`
+  );
 }

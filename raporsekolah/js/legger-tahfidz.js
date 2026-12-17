@@ -246,6 +246,7 @@ function renderTahfidz() {
       </select>
       <button class="btn" onclick="downloadTahfidzXLSX()">Download Excel (.xlsx)</button>
       <button class="btn alt" onclick="downloadTahfidzPDF()">Download PDF (.pdf)</button>
+      <button class="btn ghost" onclick="downloadTahfidzPDF('print')">Cetak Langsung</button>
     </div>
     <p class="muted" style="margin:0">
       Legger Tahfidz Kelas ${esc(kelas)} • Semester ${semLabel} • TA ${esc(cfg.tahun_ajaran)} • Target Kelas: ${esc(targetKelasTeks)} • ${siswa.length} siswa.
@@ -385,14 +386,15 @@ function drawPdfHeader(doc, pageW, pink, title, sub1, sub2, sem, tahun, mg = 10,
   return subY + 2.8 * hdrScale;
 }
 
-function downloadTahfidzPDF() {
-  if (!LT || !LT.siswa.length) { toast('Tidak ada data untuk diunduh.', 1); return; }
+function downloadTahfidzPDF(action = 'download') {
+  if (!LT || !LT.siswa.length) { toast(action === 'print' ? 'Tidak ada data untuk dicetak.' : 'Tidak ada data untuk diunduh.', 1); return; }
   if (!window.jspdf || !window.jspdf.jsPDF) {
     toast('Library PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.', 1);
     return;
   }
   openPdfModal(opt => generateTahfidzPDF(opt), {
-    subtitle: `Legger Tahfidz Kelas ${LT.kelas} (${MODE === 'rekap' ? 'Rekap Nilai' : 'Detail per Surah'}) • Semester ${LT.sem == 1 ? '1 (Ganjil)' : '2 (Genap)'}`
+    subtitle: `Legger Tahfidz Kelas ${LT.kelas} (${MODE === 'rekap' ? 'Rekap Nilai' : 'Detail per Surah'}) • Semester ${LT.sem == 1 ? '1 (Ganjil)' : '2 (Genap)'}`,
+    defaultAction: action
   });
 }
 
@@ -697,7 +699,11 @@ function generateTahfidzPDF(opt) {
   }
 
   const fname = `Legger_Tahfidz_Kelas_${slugFile(kelas)}_Sem${sem}_${slugFile(cfg.tahun_ajaran)}.pdf`;
-  doc.save(fname);
-  logit(`Download legger tahfidz PDF kelas ${kelas} semester ${sem} (${MODE}, ${opt.paper.toUpperCase()}, ${opt.fitOnePage ? '1 hal' : 'normal'})`);
-  toast('File legger tahfidz PDF berhasil diunduh.');
+  outputLeggerPdf(
+    doc,
+    fname,
+    opt,
+    `${opt.action === 'print' ? 'Cetak' : 'Download'} legger tahfidz PDF kelas ${kelas} semester ${sem} (${MODE}, ${opt.paper.toUpperCase()}, ${opt.fitOnePage ? '1 hal' : 'normal'})`,
+    'File legger tahfidz PDF berhasil diunduh.'
+  );
 }
