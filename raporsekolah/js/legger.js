@@ -1,8 +1,11 @@
-// Download Legger Nilai Rapor Sekolah (Wali Kelas) + Tab Legger Bidang Studi (jika Wali Kelas juga mengajar mapel)
-// Dilengkapi Popup Pengaturan PDF (A4 / F4 & Dipaskan 1 Halaman / Normal)
+// Download Legger Nilai Rapor Sekolah (Wali Kelas) + Tab Legger Bidang Studi
+// - Jika Wali Kelas juga mengajar mapel bidang studi, Tab "Legger Bidang Studi" muncul otomatis.
+// - Jika guru mengampu >1 mapel di kelas yang sama, seluruh mapel digabung dalam 1 tabel / 1 kertas PDF & Excel.
+// - Dilengkapi Popup Pengaturan PDF (A4 / F4 & Dipaskan 1 Halaman / Normal).
 let ACTIVE_TAB = 'wali'; // 'wali' | 'mapel'
 let LGR = null, KL = '', SM = 1, SORT_BY = 'nama';
-let MY_MAPEL = [], SEL_MAPEL_ID = '', SHOW_DESC = true, LM = null;
+let MY_MAPEL = [], GURU_LIST = [], SEL_GURU_ID = '', MAPEL_KLS_LIST = [], SEL_MAPEL_KELAS = '', SEL_MAPEL_MODE = 'all';
+let SHOW_DESC = true, LM = null;
 
 const slugFile = s => String(s || '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
 
@@ -14,21 +17,37 @@ const slugFile = s => String(s || '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_
       ? sb.from('mapel').select('id,nama,kelas,kkm,guru_id').eq('guru_id', ME.id)
       : sb.from('mapel').select('id,nama,kelas,kkm,guru_id');
 
-    const [myMapelRes, siswaKls] = await Promise.all([
+    const [myMapelRes, siswaKls, profRes] = await Promise.all([
       qMapel.order('kelas').order('urutan').order('id'),
-      ME.role == 'admin' ? all(() => sb.from('siswa').select('kelas')) : Promise.resolve([])
+      ME.role == 'admin' ? all(() => sb.from('siswa').select('kelas')) : Promise.resolve([]),
+      ME.role == 'admin' ? sb.from('profiles').select('id,nama') : Promise.resolve({ data: [], error: null })
     ]);
 
     MY_MAPEL = chk(myMapelRes);
-    if (MY_MAPEL.length) SEL_MAPEL_ID = String(MY_MAPEL[0].id);
+    const profMap = {};
+    chk(profRes).forEach(p => { profMap[p.id] = p.nama; });
+    MY_MAPEL.forEach(m => {
+      m.guru_nama = m.guru_id ? (profMap[m.guru_id] || (m.guru_id == ME.id ? ME.nama : 'Guru')) : '(Belum Diatur)';
+    });
 
     if (ME.role == 'admin') {
       const L = [...new Set(siswaKls.map(x => x.kelas))].sort();
       KL = L[0] || '';
       window.KLS = L;
+
+      const gMap = new Map();
+      MY_MAPEL.forEach(m => {
+        const gid = String(m.guru_id || '');
+        if (!gMap.has(gid)) gMap.set(gid, m.guru_nama);
+      });
+      GURU_LIST = [...gMap.entries()].map(([id, nama]) => ({ id, nama })).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+      SEL_GURU_ID = GURU_LIST[0]?.id ?? '';
     } else {
       KL = ME.wali || '';
+      SEL_GURU_ID = String(ME.id);
     }
+
+    syncMapelTabOptions();
 
     if (!KL && !MY_MAPEL.length) {
       $('#content').innerHTML = '<div class="card muted">Kelas wali maupun mata pelajaran bidang studi belum diatur pada profil Anda. Hubungi admin.</div>';
@@ -39,6 +58,35 @@ const slugFile = s => String(s || '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_
     showCurrentTab();
   } catch (e) { fail(e); }
 })();
+
+function getFilteredTabMapel() {
+  if (ME.role == 'admin') {
+    return MY_MAPEL.filter(m => String(m.guru_id || '') === String(SEL_GURU_ID));
+  }
+  return MY_MAPEL;
+}
+
+function getTabMapelInKelas(kelas) {
+  return getFilteredTabMapel().filter(m => m.kelas == kelas);
+}
+
+function syncMapelTabOptions() {
+  const list = getFilteredTabMapel();
+  MAPEL_KLS_LIST = [...new Set(list.map(m => m.kelas))].sort();
+  if (!MAPEL_KLS_LIST.includes(SEL_MAPEL_KELAS)) SEL_MAPEL_KELAS = MAPEL_KLS_LIST[0] || '';
+  const mInKls = getTabMapelInKelas(SEL_MAPEL_KELAS);
+  if (mInKls.length <= 1) {
+    SEL_MAPEL_MODE = mInKls[0] ? String(mInKls[0].id) : 'all';
+  } else if (SEL_MAPEL_MODE !== 'all' && !mInKls.some(m => String(m.id) === String(SEL_MAPEL_MODE))) {
+    SEL_MAPEL_MODE = 'all';
+  }
+}
+
+function tabKelasLabel(k) {
+  const ms = getTabMapelInKelas(k);
+  if (ms.length <= 3) return `Kelas ${k} (${ms.map(m => m.nama).join(', ')})`;
+  return `Kelas ${k} (${ms.length} Mapel)`;
+}
 
 function renderTabBar() {
   if (!KL || !MY_MAPEL.length) return '';
@@ -513,28 +561,77 @@ function generateLeggerPDF(opt) {
   toast('File legger PDF berhasil diunduh.');
 }
 
-// ======================== TAB 2: LEGGER BIDANG STUDI ========================
-async function loadLeggerMapelTab(mapelId, sem) {
-  const m = MY_MAPEL.find(x => String(x.id) === String(mapelId));
+// ======================== TAB 2: LEGGER BIDANG STUDI (MULTI-MAPEL PER KELAS) ========================
+async function loadLeggerMapelTab(kelas, mode, sem) {
+  const mInKls = getTabMapelInKelas(kelas);
+  const mapels = mode === 'all'
+    ? mInKls
+    : mInKls.filter(m => String(m.id) === String(mode));
+  const isMulti = mapels.length > 1;
   const ta = CFG.tahun_ajaran;
-  const [rTp, rSs, nl] = await Promise.all([
-    sb.from('tp').select('id,teks').eq('mapel_id', m.id).eq('semester', sem).order('id'),
-    sb.from('siswa').select('id,nama,nisn,nis').eq('kelas', m.kelas).order('nama'),
-    all(() => sb.from('nilai').select('siswa_id,nilai,tp_capai,tp_perlu').eq('mapel_id', m.id).eq('tahun', ta).eq('semester', sem))
-  ]);
-  const tps = chk(rTp);
-  const ss = chk(rSs);
+  const ids = mapels.map(m => m.id);
 
+  const [rSs, nl, rTp] = await Promise.all([
+    sb.from('siswa').select('id,nama,nisn,nis').eq('kelas', kelas).order('nama'),
+    ids.length
+      ? all(() => sb.from('nilai').select('siswa_id,mapel_id,nilai,tp_capai,tp_perlu').in('mapel_id', ids).eq('tahun', ta).eq('semester', sem))
+      : Promise.resolve([]),
+    !isMulti && mapels[0]
+      ? sb.from('tp').select('id,teks').eq('mapel_id', mapels[0].id).eq('semester', sem).order('id')
+      : Promise.resolve({ data: [], error: null })
+  ]);
+
+  const ss = chk(rSs);
+  const tps = chk(rTp);
+  const guruNama = ME.role == 'admin'
+    ? (GURU_LIST.find(g => String(g.id) === String(SEL_GURU_ID))?.nama || mapels[0]?.guru_nama || '')
+    : (ME.nama || '');
+
+  if (isMulti) {
+    const N = {};
+    nl.forEach(n => { (N[n.siswa_id] ??= {})[n.mapel_id] = n.nilai; });
+
+    const siswa = ss.map(s => {
+      let jumlah = 0, cnt = 0;
+      const nilai = {};
+      mapels.forEach(m => {
+        const v = N[s.id]?.[m.id] != null ? Number(N[s.id][m.id]) : null;
+        nilai[m.id] = v;
+        if (v != null) { jumlah += v; cnt++; }
+      });
+      return {
+        ...s,
+        nilai,
+        jumlah,
+        ada: cnt > 0,
+        rata: cnt ? +(jumlah / cnt).toFixed(2) : null
+      };
+    });
+
+    const stat = { rata: {}, max: {}, min: {} };
+    mapels.forEach(m => {
+      const vs = siswa.map(s => s.nilai[m.id]).filter(v => v != null);
+      stat.rata[m.id] = vs.length ? +(vs.reduce((a, b) => a + b, 0) / vs.length).toFixed(2) : '';
+      stat.max[m.id] = vs.length ? Math.max(...vs) : '';
+      stat.min[m.id] = vs.length ? Math.min(...vs) : '';
+    });
+    const jmlList = siswa.filter(s => s.ada).map(s => s.jumlah);
+    const rataList = siswa.filter(s => s.rata != null).map(s => s.rata);
+    stat.rataJumlah = jmlList.length ? +(jmlList.reduce((a, b) => a + b, 0) / jmlList.length).toFixed(2) : '';
+    stat.maxJumlah = jmlList.length ? Math.max(...jmlList) : '';
+    stat.minJumlah = jmlList.length ? Math.min(...jmlList) : '';
+    stat.rataAll = rataList.length ? +(rataList.reduce((a, b) => a + b, 0) / rataList.length).toFixed(2) : '';
+    stat.maxRata = rataList.length ? Math.max(...rataList) : '';
+    stat.minRata = rataList.length ? Math.min(...rataList) : '';
+
+    return { isMulti: true, cfg: CFG, kelas, sem, guru: guruNama, mapels, siswa, stat };
+  }
+
+  const m = mapels[0];
   const TP = {};
   tps.forEach(t => { TP[t.id] = t.teks; });
   const N = {};
   nl.forEach(n => { N[n.siswa_id] = n; });
-
-  let guruNama = ME.nama || '';
-  if (ME.role == 'admin' && m.guru_id) {
-    const gp = chk(await sb.from('profiles').select('nama').eq('id', m.guru_id).maybeSingle());
-    if (gp?.nama) guruNama = gp.nama;
-  }
 
   const siswa = ss.map(s => {
     const n = N[s.id] || {};
@@ -557,90 +654,167 @@ async function loadLeggerMapelTab(mapelId, sem) {
     kosong: siswa.filter(s => s.nilai == null).length
   };
 
-  return { cfg: CFG, m, sem, guru: guruNama, tps, siswa, stat };
+  return { isMulti: false, cfg: CFG, kelas, sem, guru: guruNama, m, mapels, tps, siswa, stat };
 }
 
 async function showMapelTab() {
   $('#content').innerHTML = renderTabBar() + '<div class="card"><p class="muted">Memuat data legger mata pelajaran…</p></div>';
-  try { LM = await loadLeggerMapelTab(SEL_MAPEL_ID, SM); } catch (e) { return fail(e); }
+  try { LM = await loadLeggerMapelTab(SEL_MAPEL_KELAS, SEL_MAPEL_MODE, SM); } catch (e) { return fail(e); }
   renderMapelTab();
 }
 
 function renderMapelTab() {
-  const { m, sem, guru, siswa, stat, cfg } = LM;
+  const { isMulti, kelas, sem, guru, mapels, siswa, stat, cfg } = LM;
+  const mInKls = getTabMapelInKelas(kelas);
   const semLabel = sem == 1 ? '1 (Ganjil)' : '2 (Genap)';
   const g = sem == 1 ? 'ganjil' : 'genap';
   const tempat = cfg['tempat_' + g] || '..............';
   const tglText = typeof tgl === 'function' ? tgl(cfg['tgl_' + g]) : (cfg['tgl_' + g] || '..............');
 
-  const bodyRows = siswa.map((s, i) => {
-    const below = s.status === 'Belum Tuntas';
-    return `<tr>
-      <td style="text-align:center">${i + 1}</td>
-      <td style="white-space:nowrap">${esc(s.nisn || '')}</td>
-      <td style="white-space:nowrap">${esc(s.nis || '')}</td>
-      <td style="white-space:nowrap"><b>${esc(s.nama)}</b></td>
-      <td style="text-align:center;${below ? 'color:#d93025;font-weight:700' : 'font-weight:600'}">${s.nilai ?? ''}</td>
-      <td style="text-align:center;${below ? 'color:#d93025;font-weight:600' : ''}">${esc(s.status)}</td>
-      ${SHOW_DESC ? `<td style="min-width:260px;font-size:12px">${esc(s.desc)}</td>` : ''}
-    </tr>`;
-  }).join('');
+  const guruSelect = ME.role == 'admin'
+    ? `<select style="min-width:190px;max-width:260px" onchange="SEL_GURU_ID=this.value;syncMapelTabOptions();showMapelTab()">
+        ${GURU_LIST.map(x => `<option value="${esc(x.id)}" ${String(x.id) == String(SEL_GURU_ID) ? 'selected' : ''}>Guru: ${esc(x.nama)}</option>`).join('')}
+      </select>`
+    : '';
 
-  const tailSpan = SHOW_DESC ? 2 : 1;
-  const footRows = siswa.length ? `
-    <tr style="background:rgba(219,39,119,.09);font-weight:600">
-      <td colspan="4" style="text-align:right">Rata-rata Kelas</td>
-      <td style="text-align:center">${stat.rata}</td>
-      <td colspan="${tailSpan}"></td>
-    </tr>
-    <tr style="background:rgba(219,39,119,.04)">
-      <td colspan="4" style="text-align:right">Nilai Tertinggi</td>
-      <td style="text-align:center">${stat.max}</td>
-      <td colspan="${tailSpan}"></td>
-    </tr>
-    <tr style="background:rgba(219,39,119,.04)">
-      <td colspan="4" style="text-align:right">Nilai Terendah</td>
-      <td style="text-align:center">${stat.min}</td>
-      <td colspan="${tailSpan}"></td>
-    </tr>` : '';
+  const modeSelect = mInKls.length > 1
+    ? `<select style="min-width:210px;max-width:300px" onchange="SEL_MAPEL_MODE=this.value;showMapelTab()">
+        <option value="all" ${SEL_MAPEL_MODE === 'all' ? 'selected' : ''}>Gabung Semua Mapel (${mInKls.length} Mapel)</option>
+        ${mInKls.map(x => `<option value="${x.id}" ${String(x.id) == String(SEL_MAPEL_MODE) ? 'selected' : ''}>Hanya: ${esc(x.nama)}</option>`).join('')}
+      </select>`
+    : '';
+
+  let tableHTML = '<p class="muted">Belum ada data siswa pada kelas ini.</p>';
+  let infoHTML = '';
+
+  if (isMulti) {
+    infoHTML = `<b>Gabungan ${mapels.length} Mapel (${esc(mapels.map(x => x.nama).join(', '))})</b> • Kelas ${esc(kelas)} • Semester ${semLabel} • TA ${esc(cfg.tahun_ajaran)} • ${siswa.length} siswa • Guru: ${esc(guru || '-')}`;
+    if (siswa.length) {
+      const thMapel = mapels.map(m => `<th style="text-align:center;min-width:75px" title="${esc(m.nama)}">${esc(m.nama)}<br><small class="muted">KKM ${m.kkm}</small></th>`).join('');
+      const bodyRows = siswa.map((s, i) => `<tr>
+        <td style="text-align:center">${i + 1}</td>
+        <td style="white-space:nowrap">${esc(s.nisn || '')}</td>
+        <td style="white-space:nowrap">${esc(s.nis || '')}</td>
+        <td style="white-space:nowrap"><b>${esc(s.nama)}</b></td>
+        ${mapels.map(m => {
+          const v = s.nilai[m.id];
+          const below = v != null && m.kkm != null && Number(v) < Number(m.kkm);
+          return `<td style="text-align:center;${below ? 'color:#d93025;font-weight:700' : 'font-weight:600'}">${v ?? ''}</td>`;
+        }).join('')}
+        <td style="text-align:center"><b>${s.ada ? s.jumlah : ''}</b></td>
+        <td style="text-align:center">${s.rata ?? ''}</td>
+      </tr>`).join('');
+
+      const footRows = `
+        <tr style="background:rgba(219,39,119,.09);font-weight:600">
+          <td colspan="4" style="text-align:right">Rata-rata Kelas</td>
+          ${mapels.map(m => `<td style="text-align:center">${stat.rata[m.id]}</td>`).join('')}
+          <td style="text-align:center">${stat.rataJumlah}</td>
+          <td style="text-align:center">${stat.rataAll}</td>
+        </tr>
+        <tr style="background:rgba(219,39,119,.04)">
+          <td colspan="4" style="text-align:right">Nilai Tertinggi</td>
+          ${mapels.map(m => `<td style="text-align:center">${stat.max[m.id]}</td>`).join('')}
+          <td style="text-align:center">${stat.maxJumlah}</td>
+          <td style="text-align:center">${stat.maxRata}</td>
+        </tr>
+        <tr style="background:rgba(219,39,119,.04)">
+          <td colspan="4" style="text-align:right">Nilai Terendah</td>
+          ${mapels.map(m => `<td style="text-align:center">${stat.min[m.id]}</td>`).join('')}
+          <td style="text-align:center">${stat.minJumlah}</td>
+          <td style="text-align:center">${stat.minRata}</td>
+        </tr>`;
+
+      tableHTML = `<table class="tb" style="font-size:13px">
+        <thead>
+          <tr>
+            <th style="text-align:center">No</th>
+            <th>NISN</th>
+            <th>NIS</th>
+            <th>Nama Siswa</th>
+            ${thMapel}
+            <th style="text-align:center">Jumlah</th>
+            <th style="text-align:center">Rata-rata</th>
+          </tr>
+        </thead>
+        <tbody>${bodyRows}${footRows}</tbody>
+      </table>`;
+    }
+  } else {
+    const m = LM.m;
+    infoHTML = `<b>${esc(m.nama)}</b> • Kelas ${esc(m.kelas)} • KKM ${esc(m.kkm)} • Semester ${semLabel} • TA ${esc(cfg.tahun_ajaran)} • ${siswa.length} siswa (Tuntas: ${stat.tuntas}, Belum Tuntas: ${stat.belum}, Belum Diisi: ${stat.kosong}) • Guru: ${esc(guru || '-')}`;
+    if (siswa.length) {
+      const bodyRows = siswa.map((s, i) => {
+        const below = s.status === 'Belum Tuntas';
+        return `<tr>
+          <td style="text-align:center">${i + 1}</td>
+          <td style="white-space:nowrap">${esc(s.nisn || '')}</td>
+          <td style="white-space:nowrap">${esc(s.nis || '')}</td>
+          <td style="white-space:nowrap"><b>${esc(s.nama)}</b></td>
+          <td style="text-align:center;${below ? 'color:#d93025;font-weight:700' : 'font-weight:600'}">${s.nilai ?? ''}</td>
+          <td style="text-align:center;${below ? 'color:#d93025;font-weight:600' : ''}">${esc(s.status)}</td>
+          ${SHOW_DESC ? `<td style="min-width:260px;font-size:12px">${esc(s.desc)}</td>` : ''}
+        </tr>`;
+      }).join('');
+
+      const tailSpan = SHOW_DESC ? 2 : 1;
+      const footRows = `
+        <tr style="background:rgba(219,39,119,.09);font-weight:600">
+          <td colspan="4" style="text-align:right">Rata-rata Kelas</td>
+          <td style="text-align:center">${stat.rata}</td>
+          <td colspan="${tailSpan}"></td>
+        </tr>
+        <tr style="background:rgba(219,39,119,.04)">
+          <td colspan="4" style="text-align:right">Nilai Tertinggi</td>
+          <td style="text-align:center">${stat.max}</td>
+          <td colspan="${tailSpan}"></td>
+        </tr>
+        <tr style="background:rgba(219,39,119,.04)">
+          <td colspan="4" style="text-align:right">Nilai Terendah</td>
+          <td style="text-align:center">${stat.min}</td>
+          <td colspan="${tailSpan}"></td>
+        </tr>`;
+
+      tableHTML = `<table class="tb" style="font-size:13px">
+        <thead>
+          <tr>
+            <th style="text-align:center">No</th>
+            <th>NISN</th>
+            <th>NIS</th>
+            <th>Nama Siswa</th>
+            <th style="text-align:center">Nilai</th>
+            <th style="text-align:center">Keterangan</th>
+            ${SHOW_DESC ? '<th>Deskripsi Capaian Kompetensi</th>' : ''}
+          </tr>
+        </thead>
+        <tbody>${bodyRows}${footRows}</tbody>
+      </table>`;
+    }
+  }
 
   $('#content').innerHTML = renderTabBar() + `
   <div class="card">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px">
-      <select style="min-width:240px;max-width:340px" onchange="SEL_MAPEL_ID=this.value;showMapelTab()">
-        ${MY_MAPEL.map(x => `<option value="${x.id}" ${String(x.id) == String(SEL_MAPEL_ID) ? 'selected' : ''}>${esc(x.nama)} — Kelas ${esc(x.kelas)}</option>`).join('')}
+      ${guruSelect}
+      <select style="min-width:220px;max-width:340px" onchange="SEL_MAPEL_KELAS=this.value;syncMapelTabOptions();showMapelTab()">
+        ${MAPEL_KLS_LIST.map(k => `<option value="${esc(k)}" ${k == SEL_MAPEL_KELAS ? 'selected' : ''}>${esc(tabKelasLabel(k))}</option>`).join('')}
       </select>
+      ${modeSelect}
       <select style="max-width:190px" onchange="SM=+this.value;showMapelTab()">
         <option value="1" ${SM == 1 ? 'selected' : ''}>Semester 1 (Ganjil)</option>
         <option value="2" ${SM == 2 ? 'selected' : ''}>Semester 2 (Genap)</option>
       </select>
-      <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
+      ${!isMulti ? `<label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
         <input type="checkbox" ${SHOW_DESC ? 'checked' : ''} onchange="SHOW_DESC=this.checked;renderMapelTab()"> Sertakan Deskripsi TP
-      </label>
+      </label>` : ''}
       <button class="btn" onclick="downloadMapelTabXLSX()">Download Excel (.xlsx)</button>
       <button class="btn alt" onclick="downloadMapelTabPDF()">Download PDF (.pdf)</button>
     </div>
-    <p class="muted" style="margin:0">
-      <b>${esc(m.nama)}</b> • Kelas ${esc(m.kelas)} • KKM ${esc(m.kkm)} • Semester ${semLabel} • TA ${esc(cfg.tahun_ajaran)} •
-      ${siswa.length} siswa (Tuntas: ${stat.tuntas}, Belum Tuntas: ${stat.belum}, Belum Diisi: ${stat.kosong}) • Guru: ${esc(guru || '-')}
-    </p>
+    <p class="muted" style="margin:0">${infoHTML}</p>
   </div>
   <div class="card" style="overflow-x:auto">
-    ${siswa.length ? `<table class="tb" style="font-size:13px">
-      <thead>
-        <tr>
-          <th style="text-align:center">No</th>
-          <th>NISN</th>
-          <th>NIS</th>
-          <th>Nama Siswa</th>
-          <th style="text-align:center">Nilai</th>
-          <th style="text-align:center">Keterangan</th>
-          ${SHOW_DESC ? '<th>Deskripsi Capaian Kompetensi</th>' : ''}
-        </tr>
-      </thead>
-      <tbody>${bodyRows}${footRows}</tbody>
-    </table>
-    <div style="display:flex;justify-content:space-between;gap:24px;margin-top:24px;padding:0 16px;font-size:13px;flex-wrap:wrap">
+    ${tableHTML}
+    ${siswa.length ? `<div style="display:flex;justify-content:space-between;gap:24px;margin-top:24px;padding:0 16px;font-size:13px;flex-wrap:wrap">
       <div style="text-align:center;min-width:220px">
         Mengetahui,<br>Kepala Sekolah<br><br><br>
         <b>( ${esc(cfg.kepsek || '..............................')} )</b>
@@ -649,18 +823,67 @@ function renderMapelTab() {
         ${esc(tempat)}, ${esc(tglText)}<br>Guru Mata Pelajaran<br><br><br>
         <b>( ${esc(guru || '..............................')} )</b>
       </div>
-    </div>` : '<p class="muted">Belum ada data siswa pada kelas ini.</p>'}
+    </div>` : ''}
   </div>`;
 }
 
 function downloadMapelTabXLSX() {
   if (!LM || !LM.siswa.length) { toast('Tidak ada data untuk diunduh.', 1); return; }
-  const { m, sem, guru, siswa, stat, cfg } = LM;
+  const { isMulti, kelas, sem, guru, mapels, siswa, stat, cfg } = LM;
   const semText = sem == 1 ? '1 (Ganjil)' : '2 (Genap)';
   const g = sem == 1 ? 'ganjil' : 'genap';
   const tempat = cfg['tempat_' + g] || '..............';
   const tglText = typeof tgl === 'function' ? tgl(cfg['tgl_' + g]) : (cfg['tgl_' + g] || '..............');
 
+  if (isMulti) {
+    const mapelNames = mapels.map(m => m.nama).join(', ');
+    const header = ['No', 'NISN', 'NIS', 'Nama Siswa', ...mapels.map(m => m.nama), 'Jumlah', 'Rata-rata'];
+    const aoa = [
+      ['LEGGER NILAI MATA PELAJARAN (GABUNGAN)'],
+      [`Sekolah: ${cfg.sekolah_nama || '-'} | Kelas: ${kelas} | Mata Pelajaran: ${mapelNames}`],
+      [`Semester: ${semText} | Tahun Pelajaran: ${cfg.tahun_ajaran || '-'} | Guru: ${guru || '-'}`],
+      [],
+      header
+    ];
+    siswa.forEach((s, i) => {
+      aoa.push([
+        i + 1, s.nisn || '', s.nis || '', s.nama,
+        ...mapels.map(m => s.nilai[m.id] != null ? s.nilai[m.id] : ''),
+        s.ada ? s.jumlah : '',
+        s.rata != null ? s.rata : ''
+      ]);
+    });
+    aoa.push([]);
+    aoa.push(['', '', '', 'KKM', ...mapels.map(m => m.kkm != null ? Number(m.kkm) : ''), '', '']);
+    aoa.push(['', '', '', 'Rata-rata Kelas', ...mapels.map(m => stat.rata[m.id]), stat.rataJumlah, stat.rataAll]);
+    aoa.push(['', '', '', 'Nilai Tertinggi', ...mapels.map(m => stat.max[m.id]), stat.maxJumlah, stat.maxRata]);
+    aoa.push(['', '', '', 'Nilai Terendah', ...mapels.map(m => stat.min[m.id]), stat.minJumlah, stat.minRata]);
+
+    const sigRightCol = 4 + mapels.length;
+    const sigRow = (l, r) => { const a = new Array(sigRightCol + 2).fill(''); a[1] = l; a[sigRightCol] = r; return a; };
+    aoa.push([]); aoa.push([]);
+    aoa.push(sigRow('Mengetahui,', `${tempat}, ${tglText}`));
+    aoa.push(sigRow('Kepala Sekolah', 'Guru Mata Pelajaran'));
+    aoa.push([]); aoa.push([]); aoa.push([]);
+    aoa.push(sigRow(`( ${cfg.kepsek || '..............................'} )`, `( ${guru || '..............................'} )`));
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [
+      { wch: 5 }, { wch: 14 }, { wch: 13 }, { wch: 28 },
+      ...mapels.map(m => ({ wch: Math.max(11, Math.min(22, m.nama.length + 3)) })),
+      { wch: 11 }, { wch: 11 }
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, `Mapel Kelas ${kelas}`.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31));
+    const tag = mapels.length <= 3 ? slugFile(mapels.map(m => m.nama).join('_')) : `${mapels.length}Mapel`;
+    const fname = `Legger_${tag}_Kelas_${slugFile(kelas)}_Sem${sem}_${slugFile(cfg.tahun_ajaran)}.xlsx`;
+    XLSX.writeFile(wb, fname);
+    logit(`Download legger mapel gabungan Excel (${mapelNames}) kelas ${kelas} semester ${sem}`);
+    toast('File legger Excel berhasil diunduh.');
+    return;
+  }
+
+  const m = LM.m;
   const header = ['No', 'NISN', 'NIS', 'Nama Siswa', 'Nilai', 'Keterangan'];
   if (SHOW_DESC) header.push('Deskripsi Capaian Kompetensi');
 
@@ -685,20 +908,12 @@ function downloadMapelTabXLSX() {
   aoa.push(['', '', '', 'Nilai Terendah', stat.min, '']);
   aoa.push(['', '', '', 'Tuntas / Belum Tuntas / Kosong', `${stat.tuntas} / ${stat.belum} / ${stat.kosong}`, '']);
 
-  aoa.push([]);
-  aoa.push([]);
+  aoa.push([]); aoa.push([]);
   const sigRightCol = SHOW_DESC ? 6 : 5;
-  const sigRow = (leftVal, rightVal) => {
-    const r = new Array(sigRightCol + 1).fill('');
-    r[1] = leftVal;
-    r[sigRightCol] = rightVal;
-    return r;
-  };
+  const sigRow = (l, r) => { const a = new Array(sigRightCol + 1).fill(''); a[1] = l; a[sigRightCol] = r; return a; };
   aoa.push(sigRow('Mengetahui,', `${tempat}, ${tglText}`));
   aoa.push(sigRow('Kepala Sekolah', 'Guru Mata Pelajaran'));
-  aoa.push([]);
-  aoa.push([]);
-  aoa.push([]);
+  aoa.push([]); aoa.push([]); aoa.push([]);
   aoa.push(sigRow(`( ${cfg.kepsek || '..............................'} )`, `( ${guru || '..............................'} )`));
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -721,20 +936,177 @@ function downloadMapelTabPDF() {
     toast('Library PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.', 1);
     return;
   }
-  openPdfModal(opt => generateMapelTabPDF(opt), {
-    subtitle: `${LM.m.nama} — Kelas ${LM.m.kelas} • Semester ${LM.sem == 1 ? '1 (Ganjil)' : '2 (Genap)'}`
-  });
+  const sub = LM.isMulti
+    ? `Gabungan ${LM.mapels.map(m => m.nama).join(', ')} — Kelas ${LM.kelas} • Semester ${LM.sem == 1 ? '1 (Ganjil)' : '2 (Genap)'}`
+    : `${LM.m.nama} — Kelas ${LM.m.kelas} • Semester ${LM.sem == 1 ? '1 (Ganjil)' : '2 (Genap)'}`;
+  openPdfModal(opt => generateMapelTabPDF(opt), { subtitle: sub });
 }
 
 function generateMapelTabPDF(opt) {
   const { jsPDF } = window.jspdf;
   const pink = getPinkTheme();
-  const { m, sem, guru, siswa, stat, cfg } = LM;
+  const { isMulti, kelas, sem, guru, mapels, siswa, stat, cfg } = LM;
   const semText = sem == 1 ? '1 (Ganjil)' : '2 (Genap)';
   const g = sem == 1 ? 'ganjil' : 'genap';
   const tempat = cfg['tempat_' + g] || '..............';
   const tglText = typeof tgl === 'function' ? tgl(cfg['tgl_' + g]) : (cfg['tgl_' + g] || '..............');
 
+  if (isMulti) {
+    const mapelNames = mapels.map(m => m.nama).join(', ');
+    const head = [['No', 'NISN', 'NIS', 'Nama Siswa', ...mapels.map(m => m.nama), 'Jumlah', 'Rata2']];
+    const body = siswa.map((s, i) => [
+      i + 1, s.nisn || '', s.nis || '', s.nama,
+      ...mapels.map(m => s.nilai[m.id] != null ? String(s.nilai[m.id]) : ''),
+      s.ada ? String(s.jumlah) : '',
+      s.rata != null ? String(s.rata) : ''
+    ]);
+    const statStartIdx = body.length;
+    body.push(['', '', '', 'KKM', ...mapels.map(m => m.kkm != null ? String(m.kkm) : ''), '', '']);
+    body.push(['', '', '', 'Rata-rata Kelas', ...mapels.map(m => String(stat.rata[m.id] ?? '')), String(stat.rataJumlah ?? ''), String(stat.rataAll ?? '')]);
+    body.push(['', '', '', 'Nilai Tertinggi', ...mapels.map(m => String(stat.max[m.id] ?? '')), String(stat.maxJumlah ?? ''), String(stat.maxRata ?? '')]);
+    body.push(['', '', '', 'Nilai Terendah', ...mapels.map(m => String(stat.min[m.id] ?? '')), String(stat.minJumlah ?? ''), String(stat.minRata ?? '')]);
+
+    const isLandscape = mapels.length >= 4;
+    const baseFs = mapels.length > 8 ? 6.8 : mapels.length > 5 ? 7.5 : 8.3;
+    const basePad = mapels.length > 8 ? 1.2 : 1.7;
+    const colIdxJml = 4 + mapels.length;
+    const colIdxRata = 4 + mapels.length + 1;
+
+    const doc = buildFitPdf(scale => {
+      const d = new jsPDF({ orientation: isLandscape ? 'landscape' : 'portrait', unit: 'mm', format: opt.format });
+      const pageW = d.internal.pageSize.getWidth();
+      const pageH = d.internal.pageSize.getHeight();
+      const mg = Math.max(6, 10 * Math.min(1, scale + 0.15));
+      const fs = Math.max(4.5, +(baseFs * scale).toFixed(2));
+      const pad = Math.max(0.45, +(basePad * scale).toFixed(2));
+      const hdrScale = Math.max(0.72, scale);
+
+      const topY = Math.max(5, 8 * hdrScale);
+      const barH = 9.5 * hdrScale;
+      d.setFillColor(...pink.primary);
+      d.roundedRect(mg, topY, pageW - mg * 2, barH, 2, 2, 'F');
+      d.setFont('helvetica', 'bold');
+      d.setFontSize(10.5 * hdrScale);
+      d.setTextColor(255, 255, 255);
+      d.text('LEGGER NILAI MATA PELAJARAN', mg + 4, topY + barH * 0.65);
+      d.text(`SEMESTER ${sem} (${sem == 1 ? 'GANJIL' : 'GENAP'})  •  ${cfg.tahun_ajaran || '-'}`, pageW - mg - 4, topY + barH * 0.65, { align: 'right' });
+
+      const schoolY = topY + barH + 4.8 * hdrScale;
+      d.setFont('helvetica', 'bold');
+      d.setFontSize(10.5 * hdrScale);
+      d.setTextColor(...pink.dark);
+      d.text(String(cfg.sekolah_nama || 'Rapor Digital').toUpperCase(), pageW / 2, schoolY, { align: 'center' });
+
+      const sub1Y = schoolY + 4.2 * hdrScale;
+      const sub2Y = sub1Y + 4 * hdrScale;
+      d.setFont('helvetica', 'normal');
+      d.setFontSize(8.3 * hdrScale);
+      d.setTextColor(70, 55, 65);
+      d.text(`Kelas: ${kelas}   |   Mata Pelajaran: ${mapelNames}`, pageW / 2, sub1Y, { align: 'center' });
+      d.text(`Semester: ${semText}   |   Tahun Pelajaran: ${cfg.tahun_ajaran || '-'}   |   Guru Mapel: ${guru || '-'}`, pageW / 2, sub2Y, { align: 'center' });
+
+      d.setFont('helvetica', 'normal');
+      d.setFontSize(fs);
+      const maxNisnW = Math.max(d.getTextWidth('NISN'), ...siswa.map(s => d.getTextWidth(String(s.nisn || ''))));
+      const maxNisW = Math.max(d.getTextWidth('NIS'), ...siswa.map(s => d.getTextWidth(String(s.nis || ''))));
+      const nisnColW = Math.max(14, Math.ceil(maxNisnW + pad * 2 + 2.8));
+      const nisColW = Math.max(13, Math.ceil(maxNisW + pad * 2 + 2.8));
+
+      const columnStyles = {
+        0: { cellWidth: 8 },
+        1: { cellWidth: nisnColW, halign: 'center' },
+        2: { cellWidth: nisColW, halign: 'center' },
+        3: { cellWidth: isLandscape ? Math.max(34, 46 * (pageW / 330)) : Math.max(38, 48 * (pageW / 215)), halign: 'left' },
+        [colIdxJml]: { cellWidth: 13 },
+        [colIdxRata]: { cellWidth: 14 }
+      };
+
+      d.autoTable({
+        startY: sub2Y + 3 * hdrScale,
+        margin: { left: mg, right: mg, bottom: opt.fitOnePage ? 8 : 14 },
+        head,
+        body,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica', fontSize: fs, cellPadding: pad, valign: 'middle', halign: 'center',
+          lineColor: pink.border, lineWidth: 0.2, textColor: [40, 32, 38]
+        },
+        headStyles: { fillColor: pink.primary, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
+        alternateRowStyles: { fillColor: pink.softBg },
+        columnStyles,
+        didParseCell: function (data) {
+          if (data.section !== 'body') return;
+          const r = data.row.index, c = data.column.index;
+          if (r >= statStartIdx) {
+            data.cell.styles.fillColor = r === statStartIdx ? pink.statBg : pink.statBg2;
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.textColor = pink.dark;
+            if (c === 3) data.cell.styles.halign = 'right';
+            return;
+          }
+          if (c >= 4 && c < 4 + mapels.length) {
+            const m = mapels[c - 4];
+            const val = siswa[r]?.nilai?.[m.id];
+            if (val != null && m.kkm != null && Number(val) < Number(m.kkm)) {
+              data.cell.styles.textColor = [217, 48, 37];
+              data.cell.styles.fontStyle = 'bold';
+            }
+          }
+          if (c === colIdxJml) data.cell.styles.fontStyle = 'bold';
+        }
+      });
+
+      let y = d.lastAutoTable.finalY + 4 * hdrScale;
+      d.setFont('helvetica', 'italic');
+      d.setFontSize(Math.max(6, 7.5 * hdrScale));
+      d.setTextColor(115, 85, 100);
+      d.text('Keterangan: Nilai berwarna merah menandakan di bawah KKM masing-masing mata pelajaran.', mg, y);
+
+      const sigGap = 6.5 * hdrScale;
+      const sigBlockH = 26 * hdrScale;
+      y += sigGap;
+
+      const fits = d.getNumberOfPages() === 1 && (y + sigBlockH <= pageH - 8);
+      if (!opt.fitOnePage && y + sigBlockH > pageH - 10) {
+        d.addPage();
+        y = 20;
+      }
+
+      const leftX = pageW * 0.22;
+      const rightX = pageW * 0.78;
+      d.setFont('helvetica', 'normal');
+      d.setFontSize(Math.max(7, 9 * hdrScale));
+      d.setTextColor(40, 32, 38);
+      d.text('Mengetahui,', leftX, y, { align: 'center' });
+      d.text('Kepala Sekolah', leftX, y + 4.5 * hdrScale, { align: 'center' });
+      d.text(`${tempat}, ${tglText}`, rightX, y, { align: 'center' });
+      d.text('Guru Mata Pelajaran', rightX, y + 4.5 * hdrScale, { align: 'center' });
+
+      d.setFont('helvetica', 'bold');
+      d.setTextColor(...pink.dark);
+      d.text(`( ${cfg.kepsek || '..............................'} )`, leftX, y + 22 * hdrScale, { align: 'center' });
+      d.text(`( ${guru || '..............................'} )`, rightX, y + 22 * hdrScale, { align: 'center' });
+
+      const totalPages = d.getNumberOfPages();
+      for (let p = 1; p <= totalPages; p++) {
+        d.setPage(p);
+        d.setFont('helvetica', 'normal');
+        d.setFontSize(7.2);
+        d.setTextColor(140, 105, 120);
+        d.text(`Halaman ${p} dari ${totalPages}`, pageW - mg, pageH - 5, { align: 'right' });
+      }
+      return { doc: d, fits };
+    }, opt.fitOnePage);
+
+    const tag = mapels.length <= 3 ? slugFile(mapels.map(m => m.nama).join('_')) : `${mapels.length}Mapel`;
+    const fname = `Legger_${tag}_Kelas_${slugFile(kelas)}_Sem${sem}_${slugFile(cfg.tahun_ajaran)}.pdf`;
+    doc.save(fname);
+    logit(`Download legger mapel gabungan PDF (${mapelNames}) kelas ${kelas} semester ${sem} (${opt.paper.toUpperCase()}, ${opt.fitOnePage ? '1 hal' : 'normal'})`);
+    toast('File legger PDF berhasil diunduh.');
+    return;
+  }
+
+  const m = LM.m;
   const head = [['No', 'NISN', 'NIS', 'Nama Siswa', 'Nilai', 'Keterangan', ...(SHOW_DESC ? ['Deskripsi Capaian Kompetensi'] : [])]];
   const body = siswa.map((s, i) => [
     i + 1, s.nisn || '', s.nis || '', s.nama,
