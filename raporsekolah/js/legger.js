@@ -258,6 +258,7 @@ function renderWali() {
       <button class="btn" onclick="downloadLegger()">Download Excel (.xlsx)</button>
       <button class="btn alt" onclick="downloadLeggerPDF()">Download PDF (.pdf)</button>
       <button class="btn ghost" onclick="downloadLeggerPDF('print')">Cetak Langsung</button>
+      <button class="btn alt" onclick="downloadWaliRaporDinas()">Format Rapor Dinas (.xlsx)</button>
     </div>
     <p class="muted" style="margin:0">Legger Kelas ${esc(KL)} • Semester ${semLabel} • TA ${esc(CFG.tahun_ajaran)} • ${list.length} siswa • ${M.length} mata pelajaran. Berisi seluruh nilai rapor sekolah, jumlah, rata-rata, ranking, dan rekap ketidakhadiran.</p>
   </div>
@@ -350,6 +351,17 @@ function downloadLegger() {
   XLSX.writeFile(wb, fname);
   logit(`Download legger Excel kelas ${LGR.kelas} semester ${LGR.sem}`);
   toast('File legger Excel berhasil diunduh.');
+}
+
+function downloadWaliRaporDinas() {
+  if (!LGR || !LGR.siswa.length) { toast('Tidak ada data untuk diunduh.', 1); return; }
+  openRaporDinasModal({
+    kelas: LGR.kelas,
+    sem: LGR.sem,
+    tahun: LGR.cfg?.tahun_ajaran,
+    mapels: LGR.mapel,
+    siswa: LGR.siswa
+  });
 }
 
 function downloadLeggerPDF(action = 'download') {
@@ -829,6 +841,7 @@ function renderMapelTab() {
       <button class="btn" onclick="downloadMapelTabXLSX()">Download Excel (.xlsx)</button>
       <button class="btn alt" onclick="downloadMapelTabPDF()">Download PDF (.pdf)</button>
       <button class="btn ghost" onclick="downloadMapelTabPDF('print')">Cetak Langsung</button>
+      <button class="btn alt" onclick="downloadMapelTabRaporDinas()">Format Rapor Dinas (.xlsx)</button>
     </div>
     <p class="muted" style="margin:0">${infoHTML}</p>
   </div>
@@ -948,6 +961,21 @@ function downloadMapelTabXLSX() {
   XLSX.writeFile(wb, fname);
   logit(`Download legger mapel Excel ${m.nama} kelas ${m.kelas} semester ${sem}`);
   toast('File legger Excel berhasil diunduh.');
+}
+
+function downloadMapelTabRaporDinas() {
+  if (!LM || !LM.siswa.length) { toast('Tidak ada data untuk diunduh.', 1); return; }
+  const allKlsMapels = MY_MAPEL.filter(m =>
+    m.kelas == LM.kelas && (ME.role !== 'admin' || !SEL_GURU_ID || String(m.guru_id || '') === SEL_GURU_ID)
+  );
+  openRaporDinasModal({
+    kelas: LM.kelas,
+    sem: LM.sem,
+    tahun: LM.cfg?.tahun_ajaran,
+    mapels: allKlsMapels.length ? allKlsMapels : LM.mapels,
+    defaultIds: LM.mapels.map(m => m.id),
+    siswa: LM.siswa
+  });
 }
 
 function downloadMapelTabPDF(action = 'download') {
