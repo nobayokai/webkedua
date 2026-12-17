@@ -1,4 +1,4 @@
-// Cetak rapor: semester 1 (kiri) + semester 2 (kanan)
+// Cetak rapor sekolah (tanpa baris peringkat + pengaturan margin cetak)
 let R, KL = '';
 // "1" -> "1 (Satu)", "3A" -> "3 (Tiga) A"
 const ANGKA = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas', 'Dua Belas'];
@@ -8,6 +8,75 @@ function kelasTeks(k) {
 }
 const kelas6 = k => parseInt(k) == 6;
 const BLANK = '<span class="bl"></span>';
+
+// Pengaturan margin & ukuran kertas cetak (disimpan otomatis di browser)
+const MARGIN_KEY = 'rapor_print_margin_v1';
+const KERTAS = {
+  F4: { nama: 'F4 (215 x 330 mm)', w: 215, h: 330 },
+  A4: { nama: 'A4 (210 x 297 mm)', w: 210, h: 297 }
+};
+const MARGIN_DEF = { kertas: 'F4', top: 10, right: 10, bottom: 10, left: 10 };
+
+function loadMargin() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MARGIN_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      const clamp = (v, def) => {
+        const n = parseFloat(v);
+        return Number.isFinite(n) ? Math.min(50, Math.max(0, n)) : def;
+      };
+      return {
+        kertas: KERTAS[raw.kertas] ? raw.kertas : MARGIN_DEF.kertas,
+        top: clamp(raw.top, MARGIN_DEF.top),
+        right: clamp(raw.right, MARGIN_DEF.right),
+        bottom: clamp(raw.bottom, MARGIN_DEF.bottom),
+        left: clamp(raw.left, MARGIN_DEF.left)
+      };
+    }
+  } catch (e) {}
+  return { ...MARGIN_DEF };
+}
+let MG = loadMargin();
+
+function saveMargin() {
+  try { localStorage.setItem(MARGIN_KEY, JSON.stringify(MG)); } catch (e) {}
+}
+
+function setMargin(key, val) {
+  if (key === 'kertas') {
+    MG.kertas = KERTAS[val] ? val : 'F4';
+  } else {
+    const n = parseFloat(val);
+    MG[key] = Number.isFinite(n) ? Math.min(50, Math.max(0, n)) : 0;
+  }
+  saveMargin();
+}
+
+function resetMargin() {
+  MG = { ...MARGIN_DEF };
+  saveMargin();
+  const el = id => document.getElementById(id);
+  if (el('mg-kertas')) el('mg-kertas').value = MG.kertas;
+  if (el('mg-top')) el('mg-top').value = MG.top;
+  if (el('mg-bottom')) el('mg-bottom').value = MG.bottom;
+  if (el('mg-left')) el('mg-left').value = MG.left;
+  if (el('mg-right')) el('mg-right').value = MG.right;
+  toast('Margin dikembalikan ke pengaturan default (10 mm, F4).');
+}
+
+function applyPageMargin() {
+  const k = KERTAS[MG.kertas] || KERTAS.F4;
+  let st = document.getElementById('rapor-page-margin');
+  if (!st) {
+    st = document.createElement('style');
+    st.id = 'rapor-page-margin';
+    document.head.appendChild(st);
+  }
+  st.textContent = `@media print { @page { size: ${k.w}mm ${k.h}mm; margin: ${MG.top}mm ${MG.right}mm ${MG.bottom}mm ${MG.left}mm; } }`;
+  const usableW = Math.max(100, k.w - MG.left - MG.right);
+  const usableH = Math.max(140, k.h - MG.top - MG.bottom - 4);
+  return { usableW, usableH };
+}
 
 (async () => {
   if (!await init()) return;
@@ -52,14 +121,40 @@ async function loadRapor(kelas) {
   const logo = (chk(await sb.from('setting').select('v').eq('k', 'logo').maybeSingle()))?.v || '';
   return { cfg: CFG, kelas, wali: W?.nama || '', logo, siswa: res };
 }
+
 async function show() {
   try { R = await loadRapor(KL); } catch (e) { return fail(e); }
   $('#content').innerHTML = `<div class="card">${ME.role == 'admin' ? `<select style="max-width:220px;margin-bottom:10px" onchange="KL=this.value;show()">${KLS.map(k => `<option ${k == KL ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>` : ''}
-  <p class="muted">Rapor yang dicetak: Semester ${CFG.semester == 1 ? 'Ganjil' : 'Genap'} (semester aktif), TA ${esc(CFG.tahun_ajaran)}, satu halaman per siswa. Atur kertas F4 (215 x 330 mm) potret dan aktifkan "Background graphics" saat mencetak.</p>
+  <p class="muted" style="margin-top:0">Rapor yang dicetak: Semester ${CFG.semester == 1 ? 'Ganjil' : 'Genap'} (semester aktif), TA ${esc(CFG.tahun_ajaran)}, satu halaman per siswa. Aktifkan "Background graphics" dan pilih <b>Margins: Default</b> pada jendela cetak browser agar pengaturan margin di bawah diterapkan.</p>
+  <div style="background:rgba(219,39,119,.05);border:1px solid rgba(219,39,119,.2);border-radius:10px;padding:12px 14px;margin:12px 0">
+    <div style="font-weight:600;font-size:13px;margin-bottom:8px">Pengaturan Margin &amp; Kertas Cetak (mm)</div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+      <div><label class="muted" style="display:block;font-size:11px;margin-bottom:3px">Ukuran Kertas</label>
+        <select id="mg-kertas" style="min-width:155px" onchange="setMargin('kertas',this.value)">
+          ${Object.entries(KERTAS).map(([k, v]) => `<option value="${k}" ${MG.kertas == k ? 'selected' : ''}>${v.nama}</option>`).join('')}
+        </select></div>
+      <div><label class="muted" style="display:block;font-size:11px;margin-bottom:3px">Atas (mm)</label>
+        <input id="mg-top" type="number" min="0" max="50" step="1" value="${MG.top}" style="width:74px" onchange="setMargin('top',this.value)"></div>
+      <div><label class="muted" style="display:block;font-size:11px;margin-bottom:3px">Bawah (mm)</label>
+        <input id="mg-bottom" type="number" min="0" max="50" step="1" value="${MG.bottom}" style="width:74px" onchange="setMargin('bottom',this.value)"></div>
+      <div><label class="muted" style="display:block;font-size:11px;margin-bottom:3px">Kiri (mm)</label>
+        <input id="mg-left" type="number" min="0" max="50" step="1" value="${MG.left}" style="width:74px" onchange="setMargin('left',this.value)"></div>
+      <div><label class="muted" style="display:block;font-size:11px;margin-bottom:3px">Kanan (mm)</label>
+        <input id="mg-right" type="number" min="0" max="50" step="1" value="${MG.right}" style="width:74px" onchange="setMargin('right',this.value)"></div>
+      <div><button type="button" class="btn ghost sm" onclick="resetMargin()">Reset Default</button></div>
+    </div>
+  </div>
   <button class="btn" onclick="cetak(R.siswa)">Cetak Semua (${R.siswa.length} siswa)</button></div>
   <div class="card"><table class="tb"><tr><th>No</th><th>Nama</th><th>NIS</th><th></th></tr>${R.siswa.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.nama)}</td><td>${esc(s.nis)}</td><td><button class="btn sm" onclick="cetak([R.siswa[${i}]])">Cetak</button></td></tr>`).join('')}</table></div>`;
 }
-async function cetak(list) { $('#print').innerHTML = list.map(s => `<div class="sheet">${half(s, +CFG.semester, R)}</div>`).join(''); await document.fonts?.ready; fitSheets(); setTimeout(() => window.print(), 150); }
+
+async function cetak(list) {
+  const { usableW, usableH } = applyPageMargin();
+  $('#print').innerHTML = list.map(s => `<div class="sheet">${half(s, +CFG.semester, R)}</div>`).join('');
+  await document.fonts?.ready;
+  fitSheets(usableW, usableH);
+  setTimeout(() => window.print(), 150);
+}
 
 function half(s,sm,d){
   const c=d.cfg,x=s.sem[sm],g=sm==1?'ganjil':'genap';
